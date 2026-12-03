@@ -210,7 +210,3 @@ Want to help? Awesome — here's the process:
 4. **Open a pull request** against `main` with a clear description of what changed and why.
 
 Thanks for helping improve our community and software!
-
-## AI Declaration
-
-Lumen was built entirely by me as a solo developer. I used AI tools (primarily Claude) throughout development for brainstorming architecture decisions, debugging, generating boilerplate, and writing code. All design decisions, system architecture, and feature direction are my own. I reviewed and understand every line of code in the project.
