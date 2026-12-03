@@ -1,7 +1,7 @@
 {
   "images" : [
     {
-      "filename" : "Lumen-Icon 1.png",
+      "filename" : "Default-Lumen.png",
       "idiom" : "universal",
       "platform" : "ios",
       "size" : "1024x1024"
@@ -13,7 +13,7 @@
           "value" : "dark"
         }
       ],
-      "filename" : "Lumen-Icon.png",
+      "filename" : "Dark-Lumen.png",
       "idiom" : "universal",
       "platform" : "ios",
       "size" : "1024x1024"
@@ -25,7 +25,7 @@
           "value" : "tinted"
         }
       ],
-      "filename" : "Tinted-Lumen-Icon.png",
+      "filename" : "Tinted-Lumen.png",
       "idiom" : "universal",
       "platform" : "ios",
       "size" : "1024x1024"
