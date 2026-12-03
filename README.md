@@ -25,11 +25,7 @@
   <a href="#building">Building</a>
 </p>
 
----
-
-I kept reading great stuff online and then completely blanking on where I saw it, and so I built a browser that remembers for me.
-
-Lumen reads along as you browse. It grabs the good parts of every page you actually spend time on, summarizing them, and filing them into a knowledge base that lives entirely on your phone. You can ask about any of it later. A local LLM answers from _your_ reading, not the whole internet, and it never calls any external services.
+Lumen reads along as you browse. It grabs the good parts of every page you actually spend time on, summarizes them, and files them into a knowledge base that is stored entirely on your phone. You can ask about any of it later! A local LLM answers questions using _your_ browsing (not the whole internet) without calling any external services.
 
 Runs on any iPhone or iPad on iOS 18+. No account, no server, no "sign in to continue." You browse like normal and it does the rest.
 
