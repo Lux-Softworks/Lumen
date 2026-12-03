@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Lumen App Store figure 1</title>
+    <link rel="stylesheet" href="figures.css" />
+    <style>
+      .stage {
+        position: absolute;
+        left: var(--margin);
+        right: var(--margin);
+        top: 300px;
+      }
+
+      .stage .subline {
+        margin-top: 72px;
+        max-width: 900px;
+      }
+
+      .giant-star {
+        position: absolute;
+        width: 1400px;
+        height: 1400px;
+        right: -360px;
+        bottom: -300px;
+        transform: rotate(15deg);
+      }
+    </style>
+  </head>
+  <body>
+    <svg class="star giant-star" viewBox="-110 -110 220 220" aria-hidden="true">
+      <defs>
+        <linearGradient id="star-fill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#e68700" />
+          <stop offset="1" stop-color="#dab200" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M 0 -100 C 4 -40, 40 -4, 100 0 C 40 4, 4 40, 0 100 C -4 40, -40 4, -100 0 C -40 -4, -4 -40, 0 -100 Z"
+        fill="url(#star-fill)"
+        stroke="url(#star-fill)"
+        stroke-width="10"
+        stroke-linejoin="round"
+      />
+    </svg>
+    <main class="stage">
+      <h1 class="headline">Browse.<br />Remember.<br />Ask.</h1>
+      <p class="subline">The browser that remembers what you read.</p>
+    </main>
+  </body>
+</html>

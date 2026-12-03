@@ -1,0 +1,113 @@
+:root {
+  --canvas: #fafaf8;
+  --ink: #1e1e1e;
+  --ink-quiet: rgba(30, 30, 30, 0.62);
+  --ochre: #e68700;
+  --gold: #dab200;
+  --margin: 128px;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 1320px;
+  height: 2868px;
+  overflow: hidden;
+  background: var(--canvas);
+}
+
+body {
+  font-family: -apple-system, "SF Pro Display", "SF Pro", system-ui, sans-serif;
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+}
+
+.headline {
+  font-size: 196px;
+  font-weight: 700;
+  line-height: 0.98;
+  letter-spacing: -0.04em;
+}
+
+.subline {
+  font-size: 66px;
+  font-weight: 400;
+  line-height: 1.22;
+  letter-spacing: 0;
+  color: var(--ink-quiet);
+}
+
+.star {
+  display: block;
+  overflow: visible;
+}
+
+.feature {
+  position: absolute;
+  left: var(--margin);
+  right: var(--margin);
+  top: 300px;
+}
+
+.feature .subline {
+  margin-top: 64px;
+  max-width: 980px;
+}
+
+.screen {
+  position: absolute;
+  left: var(--margin);
+  right: var(--margin);
+  top: var(--screen-top, 1180px);
+  bottom: 0;
+  overflow: hidden;
+  border-radius: var(--screen-radius) var(--screen-radius) 0 0;
+}
+
+.screen .layer {
+  position: absolute;
+  inset: 0;
+  background-image: var(--shot);
+  background-size: calc(100% + 4px) auto;
+  background-repeat: no-repeat;
+  background-position: -2px var(--screen-crop, 0px);
+}
+
+.screen .layer:nth-child(2) {
+  filter: blur(2px);
+  mask-image: linear-gradient(to bottom, transparent 36%, #000 48%);
+}
+
+.screen .layer:nth-child(3) {
+  filter: blur(6px);
+  mask-image: linear-gradient(to bottom, transparent 44%, #000 58%);
+}
+
+.screen .layer:nth-child(4) {
+  filter: blur(14px);
+  mask-image: linear-gradient(to bottom, transparent 54%, #000 70%);
+}
+
+.screen .layer:nth-child(5) {
+  filter: blur(28px);
+  mask-image: linear-gradient(to bottom, transparent 64%, #000 82%);
+}
+
+.screen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    rgba(250, 250, 248, 0) 56%,
+    rgba(250, 250, 248, 0.4) 72%,
+    rgba(250, 250, 248, 0.85) 86%,
+    var(--canvas) 97%
+  );
+}
