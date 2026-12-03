@@ -29,7 +29,7 @@ actor LocalKnowledgeProvider {
         "(?i)^here('s| is| are)\\b[^:]*:",
         "(?i)^(in |based on |according to |sure|okay|of course)[^:]*:",
         "(?i)^.{0,20}(concise|natural|brief|short|sentence)[^:]*:",
-        "(?i)^.{0,20}(response|answer|summary)[^:]*:",
+        "(?i)^.{0,20}(response|answer|summary)[^:]*:"
     ])
 
     private static let outputMetaSentences: [NSRegularExpression] = compile([
@@ -37,14 +37,14 @@ actor LocalKnowledgeProvider {
         "(?i)^(let me|i'?ll|i can|i would)\\b[^.]*\\.\\s*",
         "(?i)^i('?ve| have)?\\s*(looked|searched|checked|reviewed|scanned|gone through|looked through)\\b[^.]*\\.\\s*",
         "(?i)^(based on|from|according to|looking at|drawing on)\\s+(your|the)\\s+(saved |reading |)?(pages?|sources?|history|notes)\\b[^.]*\\.\\s*",
-        "(?i)^(in|from) your saved pages[^.]*\\.\\s*",
+        "(?i)^(in|from) your saved pages[^.]*\\.\\s*"
     ])
 
     private static let summaryMetaPrefixes: [NSRegularExpression] = compile([
         "(?i)^here('s| is| are)\\b[^:]*:",
         "(?i)^(sure|okay|of course|this)[^:]*:",
         "(?i)^.{0,15}(summary|description|purpose|overview)[^:]*:",
-        "(?i)^(the (article|page|website|site|content) (is about|covers|discusses|describes|explains))\\s*",
+        "(?i)^(the (article|page|website|site|content) (is about|covers|discusses|describes|explains))\\s*"
     ])
 
     private static let strayStarRegex = try? NSRegularExpression(pattern: "(?<![*])\\*(?![*])")
@@ -381,6 +381,50 @@ actor LocalKnowledgeProvider {
         }
     }
 
+    nonisolated static func matchCandidate(output: String, candidates: [String]) -> String? {
+        let normalized = output.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !normalized.isEmpty else { return nil }
+        return candidates.first { candidate in
+            let lower = candidate.lowercased()
+            return normalized == lower || normalized.hasPrefix(lower + " ") || normalized.hasPrefix(lower)
+        }
+    }
+
+    func pickTopic(summary: String, candidates: [String]) async -> String? {
+        guard candidates.count > 1, !summary.isEmpty else { return nil }
+
+        let container: ModelContainer
+        do {
+            container = try await requireContainer()
+        } catch {
+            return nil
+        }
+
+        beginInference()
+        defer { endInference() }
+
+        let prompt = await KnowledgePrompts.topicPick(summary: summary, candidates: candidates)
+        let parameters = GenerateParameters(maxTokens: 8, temperature: 0.0)
+        let tokens = await container.encode(prompt)
+        let input = LMInput(tokens: MLXArray(tokens))
+
+        do {
+            let stream = try await container.generate(input: input, parameters: parameters)
+            var output = ""
+            for await event in stream {
+                if Task.isCancelled { break }
+                if case .chunk(let text) = event { output += text }
+            }
+
+            clearGPUCache()
+            touch()
+
+            return Self.matchCandidate(output: output, candidates: candidates)
+        } catch {
+            return nil
+        }
+    }
+
     func chatStream(
         query: String,
         history: [(role: String, text: String)],
@@ -416,7 +460,7 @@ actor LocalKnowledgeProvider {
                         libraryContext: libraryContext
                     )
 
-                    let parameters = GenerateParameters(maxTokens: 256, temperature: 0.7)
+                    let parameters = GenerateParameters(maxTokens: 400, temperature: 0.7)
                     let tokens = await container.encode(prompt)
                     let input = LMInput(tokens: MLXArray(tokens))
 
@@ -492,28 +536,11 @@ actor LocalKnowledgeProvider {
                         substance: substance
                     )
 
-                    let prompt: String
-                    if let scope = dateScopePhrase {
-                        prompt = await KnowledgePrompts.ragAnswerDateScoped(
-                            query: query,
-                            context: blocks.context,
-                            highlightsBlock: blocks.highlightsBlock,
-                            highlightsGuideline: blocks.highlightsGuideline,
-                            historyBlock: blocks.historyBlock,
-                            scopePhrase: scope
-                        )
-                    } else {
-                        prompt = await KnowledgePrompts.ragAnswer(
-                            query: query,
-                            context: blocks.context,
-                            highlightsBlock: blocks.highlightsBlock,
-                            highlightsGuideline: blocks.highlightsGuideline,
-                            historyBlock: blocks.historyBlock
-                        )
-                    }
+                    let prompt = await KnowledgePrompts.ragAnswer(
+                        query: query, blocks: blocks, dateScopePhrase: dateScopePhrase)
 
                     let parameters = GenerateParameters(
-                        maxTokens: 512,
+                        maxTokens: 900,
                         temperature: 0.3
                     )
                     let tokens = await container.encode(prompt)
@@ -587,8 +614,7 @@ actor LocalKnowledgeProvider {
         text = text.trimmingCharacters(in: .whitespacesAndNewlines)
 
         if let last = text.last, !".!?".contains(last),
-            let lastTerminal = text.lastIndex(where: { ".!?".contains($0) })
-        {
+            let lastTerminal = text.lastIndex(where: { ".!?".contains($0) }) {
             let trimmed = String(text[...lastTerminal])
             if Double(trimmed.count) >= Double(text.count) * 0.5 {
                 text = trimmed

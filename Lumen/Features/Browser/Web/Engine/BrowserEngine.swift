@@ -103,8 +103,16 @@ enum BrowserEngine {
         config.userContentController.add(fingerprintMessageHandler, name: "fingerprintObserver")
 
         objc_setAssociatedObject(
-            config, &_WKWebViewAssociatedKeys.fingerprintHandlerKey, fingerprintMessageHandler,
+            config, &WebViewAssociatedKeys.fingerprintHandlerKey, fingerprintMessageHandler,
             .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+
+        let trackerScanScript = WKUserScript(
+            source: TrackerScanScript.source,
+            injectionTime: .atDocumentEnd,
+            forMainFrameOnly: false
+        )
+        config.userContentController.addUserScript(trackerScanScript)
+        config.userContentController.add(TrackerScanMessageHandler(), name: TrackerScanScript.handlerName)
 
         let readingSignalConfig = ReadingSignalConfig.default
         let readingSignalScript = WKUserScript(
@@ -122,15 +130,15 @@ enum BrowserEngine {
                 await KnowledgeCaptureService.shared.handleSignal(payload, webView: webView)
             }
         }
-        readingSignalHandler.onReadingSignalUpdated = { payload, _ in
-            Task { @MainActor in
-                await KnowledgeCaptureService.shared.handleUpdateSignal(payload)
+        readingSignalHandler.onReadingSignalUpdated = { payload, webView in
+            Task { @MainActor [weak webView] in
+                await KnowledgeCaptureService.shared.handleUpdateSignal(payload, webView: webView)
             }
         }
         config.userContentController.add(readingSignalHandler, name: "readingSignal")
 
         objc_setAssociatedObject(
-            config, &_WKWebViewAssociatedKeys.readingSignalHandlerKey, readingSignalHandler,
+            config, &WebViewAssociatedKeys.readingSignalHandlerKey, readingSignalHandler,
             .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
 
         let annotationCaptureScript = WKUserScript(
@@ -144,13 +152,13 @@ enum BrowserEngine {
         config.userContentController.add(annotationHandler, name: "annotation")
 
         objc_setAssociatedObject(
-            config, &_WKWebViewAssociatedKeys.annotationHandlerKey, annotationHandler,
+            config, &WebViewAssociatedKeys.annotationHandlerKey, annotationHandler,
             .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
 
         if isIncognito {
             objc_setAssociatedObject(
                 config,
-                &_WKWebViewAssociatedKeys.incognitoFlagKey,
+                &WebViewAssociatedKeys.incognitoFlagKey,
                 true,
                 .OBJC_ASSOCIATION_RETAIN_NONATOMIC
             )
@@ -210,34 +218,46 @@ enum BrowserEngine {
         let uiDelegate = BrowserUIDelegate()
         webView.uiDelegate = uiDelegate
         objc_setAssociatedObject(
-            webView, &_WKWebViewAssociatedKeys.uiDelegateKey, uiDelegate,
+            webView, &WebViewAssociatedKeys.uiDelegateKey, uiDelegate,
             .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+
+        webView.navigationDelegate = interceptor
+        webView.retainedDelegate = interceptor
 
         Task { @MainActor in
             await TrackerDatabase.shared.ensureLoaded()
             let entries = await TrackerDatabase.shared.allEntries()
             detector.loadTrackerDatabase(entries)
-            webView.navigationDelegate = interceptor
-            webView.retainedDelegate = interceptor
+        }
+
+        Task { @MainActor [weak interceptor] in
+            let blockList = await ContentBlockingRules.shared.compiled()?.blockList
+            interceptor?.trackerBlockList = blockList
         }
 
         if let handler = objc_getAssociatedObject(
-            webView.configuration, &_WKWebViewAssociatedKeys.fingerprintHandlerKey) as? FingerprintMessageHandler
-        {
+            webView.configuration, &WebViewAssociatedKeys.fingerprintHandlerKey) as? FingerprintMessageHandler {
             handler.interceptor = interceptor
             objc_setAssociatedObject(
-                webView, &_WKWebViewAssociatedKeys.fingerprintHandlerKey, handler,
+                webView, &WebViewAssociatedKeys.fingerprintHandlerKey, handler,
                 .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
         }
 
         if isIncognito {
             objc_setAssociatedObject(
                 webView,
-                &_WKWebViewAssociatedKeys.incognitoFlagKey,
+                &WebViewAssociatedKeys.incognitoFlagKey,
                 true,
                 .OBJC_ASSOCIATION_RETAIN_NONATOMIC
             )
         }
+    }
+
+    @MainActor
+    static func applyPagePolicy(_ policy: PrivacyPolicy, to preferences: WKWebpagePreferences, in webView: WKWebView) {
+        preferences.allowsContentJavaScript = policy.allowsJavaScript
+        webView.configuration.preferences.javaScriptCanOpenWindowsAutomatically =
+            policy.javaScriptCanOpenWindowsAutomatically
     }
 
     static func makeRequest(url: URL) -> URLRequest {
@@ -246,9 +266,14 @@ enum BrowserEngine {
 
         return request
     }
+
+    @MainActor
+    static func isIncognito(_ webView: WKWebView) -> Bool {
+        objc_getAssociatedObject(webView, &WebViewAssociatedKeys.incognitoFlagKey) as? Bool ?? false
+    }
 }
 
-internal enum _WKWebViewAssociatedKeys {
+enum WebViewAssociatedKeys {
     static var retainedNavigationDelegateKey: UInt8 = 0
     static var fingerprintHandlerKey: UInt8 = 1
     static var readingSignalHandlerKey: UInt8 = 2
@@ -286,13 +311,13 @@ final class FingerprintMessageHandler: NSObject, WKScriptMessageHandler {
 extension WKWebView {
     fileprivate var retainedDelegate: WKNavigationDelegate? {
         get {
-            objc_getAssociatedObject(self, &_WKWebViewAssociatedKeys.retainedNavigationDelegateKey)
+            objc_getAssociatedObject(self, &WebViewAssociatedKeys.retainedNavigationDelegateKey)
                 as? WKNavigationDelegate
         }
         set {
             objc_setAssociatedObject(
                 self,
-                &_WKWebViewAssociatedKeys.retainedNavigationDelegateKey,
+                &WebViewAssociatedKeys.retainedNavigationDelegateKey,
                 newValue,
                 .OBJC_ASSOCIATION_RETAIN_NONATOMIC
             )

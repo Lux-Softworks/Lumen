@@ -21,13 +21,13 @@ final class KnowledgeMenuViewModel {
     var websites: [Website] = []
     var pages: [PageContent] = []
 
-    var selectedTopic: Topic? = nil
-    var selectedWebsite: Website? = nil
-    var selectedPage: PageContent? = nil
-    var websiteViewModel: KnowledgeWebsiteViewModel? = nil
+    var selectedTopic: Topic?
+    var selectedWebsite: Website?
+    var selectedPage: PageContent?
+    var websiteViewModel: KnowledgeWebsiteViewModel?
 
     var isLoading = false
-    var error: Error? = nil
+    var error: Error?
 
     func loadTopics() async {
         let wasEmpty = topics.isEmpty
@@ -152,6 +152,59 @@ final class KnowledgeMenuViewModel {
             if selectedTopic?.id == topic.id {
                 navigateToRoot()
             }
+        } catch {
+            self.error = error
+        }
+    }
+
+    static func moveDestinations(for website: Website, among topics: [Topic]) -> [Topic] {
+        let namedTopics = topics.filter { !$0.isUncategorized && $0.id != website.topicID }
+        guard website.topicID != nil else { return namedTopics }
+
+        return namedTopics + [Topic(id: Topic.uncategorizedID, name: Topic.uncategorizedName)]
+    }
+
+    func deleteWebsite(_ website: Website) async {
+        do {
+            try await KnowledgeStorage.shared.deleteWebsite(websiteID: website.id)
+            try await KnowledgeStorage.shared.refreshTopicWebsiteCounts()
+            websites.removeAll { $0.id == website.id }
+            await loadTopics()
+        } catch {
+            self.error = error
+        }
+    }
+
+    func deletePage(_ page: PageContent) async {
+        do {
+            try await KnowledgeStorage.shared.deletePage(pageID: page.id)
+            pages.removeAll { $0.id == page.id }
+            websiteViewModel?.removePage(id: page.id)
+
+            if let refreshedWebsite = try await KnowledgeStorage.shared.fetchWebsite(id: page.websiteID),
+                let index = websites.firstIndex(where: { $0.id == refreshedWebsite.id }) {
+                websites[index] = refreshedWebsite
+            }
+        } catch {
+            self.error = error
+        }
+    }
+
+    func moveWebsite(_ website: Website, to topic: Topic) async {
+        let destinationID = topic.isUncategorized ? nil : topic.id
+
+        do {
+            try await KnowledgeStorage.shared.moveWebsite(websiteID: website.id, toTopic: destinationID)
+
+            if selectedTopic == nil {
+                if let index = websites.firstIndex(where: { $0.id == website.id }) {
+                    websites[index].topicID = destinationID
+                }
+            } else {
+                websites.removeAll { $0.id == website.id }
+            }
+
+            await loadTopics()
         } catch {
             self.error = error
         }

@@ -56,12 +56,7 @@ final class KnowledgeCaptureService: ObservableObject {
         guard let webView = webView else { return }
         guard webView.window != nil else { return }
 
-        let incognito =
-            objc_getAssociatedObject(
-                webView.configuration,
-                &_WKWebViewAssociatedKeys.incognitoFlagKey
-            ) as? Bool ?? false
-        guard !incognito else { return }
+        guard !BrowserEngine.isIncognito(webView) else { return }
 
         await Self.waitForDOMReady(webView: webView)
         guard webView.window != nil else { return }
@@ -71,7 +66,7 @@ final class KnowledgeCaptureService: ObservableObject {
             html = try await webView.evaluateJavaScript("document.documentElement.outerHTML") as? String
         } catch {
             KnowledgeLogger.capture.error(
-                "outerHTML failed: \(String(describing: error), privacy: .public)"
+                "outerHTML failed: \(String(describing: error), privacy: .private)"
             )
             return
         }
@@ -90,26 +85,19 @@ final class KnowledgeCaptureService: ObservableObject {
         let domain = PageContent.extractDomain(from: extractedContent.url)
         let wordCount = PageContent.countWords(in: extractedContent.content)
 
-        let quality = CaptureQuality.evaluate(
-            url: payload.url,
-            domain: domain,
-            wordCount: wordCount,
-            readingTime: payload.readingTime,
-            scrollDepth: payload.scrollDepth,
-            hasArticleMetadata: extractedContent.title?.isEmpty == false
-        )
+        let quality = CaptureQuality.evaluate(url: payload.url, domain: domain)
 
         guard quality.shouldCapturePage else { return }
         guard webView.window != nil else { return }
 
-        let topicName = await SemanticTopicClassifier.shared.classify(
+        let classification = await SemanticTopicClassifier.shared.classify(
             title: extractedContent.title,
             content: extractedContent.content
         )
         guard webView.window != nil else { return }
 
-        var resolvedTopicID: String? = nil
-        if !topicName.isEmpty {
+        var resolvedTopicID: String?
+        if let topicName = classification.best {
             do {
                 if let existingTopic = try await KnowledgeStorage.shared.fetchTopic(name: topicName) {
                     resolvedTopicID = existingTopic.id
@@ -121,22 +109,19 @@ final class KnowledgeCaptureService: ObservableObject {
                 }
             } catch {
                 KnowledgeLogger.capture.error(
-                    "topic resolve failed: \(String(describing: error), privacy: .public)"
+                    "topic resolve failed: \(String(describing: error), privacy: .private)"
                 )
             }
         }
 
         do {
-            var newlyCreatedWebsiteID: String? = nil
+            var newlyCreatedWebsiteID: String?
 
             if var website = try await KnowledgeStorage.shared.fetchWebsite(domain: domain) {
                 website.lastVisit = Date()
-                website.pageCount += 1
-                website.totalWords += wordCount
 
                 if let meta = extractedContent.siteName?.trimmingCharacters(in: .whitespacesAndNewlines),
-                    !meta.isEmpty
-                {
+                    !meta.isEmpty {
                     website.displayName = meta
                 } else if website.displayName.isEmpty || website.displayName == domain {
                     website.displayName = DomainNameFormatter.format(host: domain)
@@ -179,6 +164,11 @@ final class KnowledgeCaptureService: ObservableObject {
             )
             let pageID = saveResult.pageID
 
+            if let resolvedTopicID {
+                try? await KnowledgeStorage.shared.updatePageTopic(pageID: pageID, topicID: resolvedTopicID)
+                try? await KnowledgeStorage.shared.recomputeWebsiteTopic(forPageID: pageID)
+            }
+
             captureToken &+= 1
             NotificationCenter.default.post(
                 name: .knowledgeCaptured,
@@ -186,11 +176,15 @@ final class KnowledgeCaptureService: ObservableObject {
                 userInfo: ["isUpdate": !saveResult.isNew]
             )
 
+            let topicCandidates = classification.candidates
+            let provisionalTopicName = classification.best
             let bgTask = Task.detached(priority: .background) { [extractedContent, newlyCreatedWebsiteID] in
                 await Self.runEnrichment(
                     pageID: pageID,
                     extracted: extractedContent,
-                    newlyCreatedWebsiteID: newlyCreatedWebsiteID
+                    newlyCreatedWebsiteID: newlyCreatedWebsiteID,
+                    topicCandidates: topicCandidates,
+                    provisionalTopicName: provisionalTopicName
                 )
             }
             backgroundTasks.insert(bgTask)
@@ -201,33 +195,44 @@ final class KnowledgeCaptureService: ObservableObject {
             }
         } catch {
             KnowledgeLogger.capture.error(
-                "capture failed: \(String(describing: error), privacy: .public)"
+                "capture failed: \(String(describing: error), privacy: .private)"
             )
         }
     }
 
-    private static func runEnrichment(
+    static func runEnrichment(
         pageID: String,
         extracted: ExtractedContent,
-        newlyCreatedWebsiteID: String?
+        newlyCreatedWebsiteID: String?,
+        topicCandidates: [String],
+        provisionalTopicName: String?
     ) async {
-        await yieldIfActive()
+        guard await isStillActiveAfterYield() else { return }
         await savePageEmbedding(pageID: pageID, content: extracted.content)
 
-        await yieldIfActive()
+        guard await isStillActiveAfterYield() else { return }
         await saveEntities(pageID: pageID, content: extracted.content)
 
-        await yieldIfActive()
+        guard await isStillActiveAfterYield() else { return }
         await saveChunks(pageID: pageID, content: extracted.content)
 
-        await yieldIfActive()
-        await summarizePage(pageID: pageID, extracted: extracted)
+        guard await isStillActiveAfterYield() else { return }
+        let summary = await summarizePage(pageID: pageID, extracted: extracted)
 
-        await yieldIfActive()
+        guard await isStillActiveAfterYield() else { return }
+        await refineTopic(
+            pageID: pageID,
+            summary: summary,
+            candidates: topicCandidates,
+            provisionalTopicName: provisionalTopicName
+        )
+
+        guard await isStillActiveAfterYield() else { return }
         if let siteID = newlyCreatedWebsiteID {
             await summarizeWebsite(siteID: siteID, extracted: extracted)
         }
 
+        guard !Task.isCancelled else { return }
         await MainActor.run {
             NotificationCenter.default.post(
                 name: .knowledgeCaptured,
@@ -237,9 +242,9 @@ final class KnowledgeCaptureService: ObservableObject {
         }
     }
 
-    private static func yieldIfActive() async {
-        if Task.isCancelled { return }
+    private static func isStillActiveAfterYield() async -> Bool {
         await Task.yield()
+        return !Task.isCancelled
     }
 
     private static func savePageEmbedding(pageID: String, content: String) async {
@@ -264,15 +269,47 @@ final class KnowledgeCaptureService: ObservableObject {
         )
     }
 
-    private static func summarizePage(pageID: String, extracted: ExtractedContent) async {
-        if Task.isCancelled { return }
+    private static func summarizePage(pageID: String, extracted: ExtractedContent) async -> String {
+        if Task.isCancelled { return "" }
         let summary = await KnowledgeClassifier.summarize(
             content: extracted.content,
             title: extracted.title
         )
-        guard !summary.isEmpty else { return }
+        guard !summary.isEmpty else { return "" }
 
         try? await KnowledgeStorage.shared.updatePageSummary(pageID: pageID, summary: summary)
+        return summary
+    }
+
+    private static func refineTopic(
+        pageID: String,
+        summary: String,
+        candidates: [String],
+        provisionalTopicName: String?
+    ) async {
+        if Task.isCancelled { return }
+        guard candidates.count > 1, !summary.isEmpty else { return }
+        guard let pick = await KnowledgeClassifier.pickTopic(summary: summary, candidates: candidates),
+            pick != provisionalTopicName
+        else { return }
+
+        do {
+            let topicID: String
+            if let existing = try await KnowledgeStorage.shared.fetchTopic(name: pick) {
+                topicID = existing.id
+            } else {
+                topicID = try await KnowledgeStorage.shared.createTopic(
+                    name: pick,
+                    color: TopicColorPalette.hex(for: pick)
+                )
+            }
+            try await KnowledgeStorage.shared.updatePageTopic(pageID: pageID, topicID: topicID)
+            try await KnowledgeStorage.shared.recomputeWebsiteTopic(forPageID: pageID)
+        } catch {
+            KnowledgeLogger.capture.error(
+                "topic refine failed: \(String(describing: error), privacy: .private)"
+            )
+        }
     }
 
     private static func summarizeWebsite(siteID: String, extracted: ExtractedContent) async {
@@ -302,8 +339,7 @@ final class KnowledgeCaptureService: ObservableObject {
 
     private static func resolveSiteName(extracted: ExtractedContent, domain: String) -> String? {
         if let meta = extracted.siteName?.trimmingCharacters(in: .whitespacesAndNewlines),
-            !meta.isEmpty
-        {
+            !meta.isEmpty {
             return meta
         }
 
@@ -311,7 +347,9 @@ final class KnowledgeCaptureService: ObservableObject {
         return formatted.isEmpty ? nil : formatted
     }
 
-    func handleUpdateSignal(_ payload: ReadingSignalPayload) async {
+    func handleUpdateSignal(_ payload: ReadingSignalPayload, webView: WKWebView?) async {
+        guard BrowserSettings.shared.collectKnowledge else { return }
+        guard let webView, !BrowserEngine.isIncognito(webView) else { return }
         do {
             try await KnowledgeStorage.shared.updatePageEngagement(
                 url: payload.url,
@@ -320,7 +358,7 @@ final class KnowledgeCaptureService: ObservableObject {
             )
         } catch {
             KnowledgeLogger.capture.error(
-                "engagement update failed: \(String(describing: error), privacy: .public)"
+                "engagement update failed: \(String(describing: error), privacy: .private)"
             )
         }
     }

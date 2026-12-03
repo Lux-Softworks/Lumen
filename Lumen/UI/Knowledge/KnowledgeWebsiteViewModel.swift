@@ -16,8 +16,8 @@ struct ReadingSession: Identifiable, Sendable {
     var headerLabel: String {
         let dateLabel = ReadingSession.formatDate(date)
         let count = pages.count
-        let mins = totalReadingTime
-        let timeStr = mins > 0 ? " · \(mins)m" : ""
+        let seconds = totalReadingTime
+        let timeStr = seconds > 0 ? " · \(ReadingDuration.label(seconds: seconds))" : ""
         let pageStr = count == 1 ? "1 page" : "\(count) pages"
         return "\(dateLabel) · \(pageStr)\(timeStr)"
     }
@@ -90,14 +90,19 @@ final class KnowledgeWebsiteViewModel {
         return sessions
     }
 
+    func removePage(id pageID: String) {
+        let remainingPages = sessions.flatMap(\.pages).filter { $0.id != pageID }
+        sessions = Self.clusterIntoSessions(remainingPages)
+        website.pageCount = remainingPages.count
+    }
+
     func loadSynthesis() async {
         if case .generating = synthesisState { return }
 
         if let existingSummary = website.summary,
             !existingSummary.isEmpty,
-            let _ = website.synthesisUpdatedAt,
-            website.pageCountAtSynthesis >= website.pageCount
-        {
+            website.synthesisUpdatedAt != nil,
+            website.pageCountAtSynthesis >= website.pageCount {
             synthesisState = .ready(existingSummary)
             return
         }
@@ -129,7 +134,7 @@ final class KnowledgeWebsiteViewModel {
             website.synthesisUpdatedAt = Date()
         } catch {
             KnowledgeLogger.storage.error(
-                "website synthesis save failed: \(String(describing: error), privacy: .public)")
+                "website synthesis save failed: \(String(describing: error), privacy: .private)")
         }
 
         synthesisState = .ready(result)

@@ -1,7 +1,7 @@
-AGENTS.md
-docs/
+docs/plans/
+docs/superpowers/
 .claude/
-CLAUDE.md
+Configuration/Signing.local.xcconfig
 .superpowers/
 
 .DS_Store
