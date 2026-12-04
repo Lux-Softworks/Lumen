@@ -42,6 +42,7 @@ struct BottomBarView: View {
     var isIncognitoActive: Bool = false
     var backdropOpacity: CGFloat = 1
     var sheetInstantCollapse: Bool = false
+    var sheetMotion: Animation = AppTheme.Motion.sheet
     var onTabsEmpty: (() -> Void)?
     var editingSuggestion: Binding<Bool>?
     var onUserTyped: ((String) -> Void)?
@@ -59,11 +60,15 @@ struct BottomBarView: View {
     @State private var isSpinning = false
     @State private var reloadRotation: Double = 0
 
-    @State private var toolbarProgress: CGFloat = 0
+    @State private var pillProgress: CGFloat = 0
+    @State private var pillWidthProgress: CGFloat = 0
+    @State private var isDockDraggingUp = false
+    @State private var searchTextRestingInset: CGFloat = 0
+    private static let pillRowSpace = "pillRow"
+    @State private var pillOpenWidth: CGFloat = 0
     @State private var magGlassOpacity: Double = 1.0
     @State private var gearIconOpacity: Double = 0.0
     @State private var folderIconOpacity: Double = 0.0
-    @State private var urlTextOpacity: Double = 0.0
 
     @State private var activeRowId: String? = "_typed"
     @State private var caretActive: Bool = true
@@ -87,14 +92,45 @@ struct BottomBarView: View {
     private var incognitoFontSize: CGFloat { scaled(14, max: 17) }
 
     var isExpanded: Bool {
-        state == .search || state == .browserSettings || state == .siteSettings
-            || state == .knowledge || state == .submittingSearch
+        state == .launchPeek || state == .search || state == .browserSettings
+            || state == .siteSettings || state == .knowledge || state == .submittingSearch
     }
 
     var showsMagnifier: Bool {
-        state == .collapsed || state == .hidden
+        state == .collapsed || state == .hidden || state == .launchPeek
             || state == .search || state == .submittingSearch
     }
+
+    private var showsSearchLayout: Bool {
+        state == .search || state == .launchPeek
+    }
+
+    private var showsIncognitoToggle: Bool {
+        showsSearchLayout || PillState(dock: state) == .closed
+    }
+
+    private var leadingSlotWidth: CGFloat {
+        switch state {
+        case .siteSettings: 96
+        case .browserSettings, .knowledge: 44
+        case .hidden, .collapsed, .launchPeek, .search, .submittingSearch: 0
+        }
+    }
+
+    private var leadingContentInset: CGFloat {
+        switch state {
+        case .siteSettings: PillState.endCapInset(contentWidth: 28)
+        case .browserSettings, .knowledge: PillState.endCapInset(contentWidth: 44)
+        case .hidden, .collapsed, .launchPeek, .search, .submittingSearch:
+            PillState.endCapInset(contentWidth: magGlassSize)
+        }
+    }
+
+    private var trailingContentInset: CGFloat {
+        PillState.endCapInset(contentWidth: showsIncognitoToggle ? magGlassSize * 1.5 : 44)
+    }
+
+    private let launchPeekHeightRatio: CGFloat = 0.38
 
     var expandedHeightRatio: CGFloat {
         if state == .submittingSearch { return 1.0 }
@@ -103,10 +139,7 @@ struct BottomBarView: View {
 
     private var isExpandedBinding: Binding<Bool> {
         Binding(
-            get: {
-                state == .search || state == .browserSettings || state == .siteSettings
-                    || state == .knowledge || state == .submittingSearch
-            },
+            get: { isExpanded },
             set: { expanded in
                 if expanded {
                     if state == .collapsed || state == .hidden {
@@ -149,10 +182,12 @@ struct BottomBarView: View {
         }
     }
 
-    private var capsuleH: CGFloat { 44 }
+    static let autoFocusesSearch = true
+
+    private var capsuleH: CGFloat { PillState.height }
 
     private var dragRevealProgress: CGFloat {
-        min(1, toolbarProgress * 2.0)
+        min(1, pillProgress * 2.0)
     }
 
     private var sheetTopRow: some View {
@@ -163,18 +198,36 @@ struct BottomBarView: View {
                 paletteText: palette.text,
                 colorScheme: colorScheme,
                 ambientTint: ambientTint,
-                isExpanded: isExpanded,
+                progress: pillWidthProgress,
+                isDockDraggingUp: isDockDraggingUp,
                 capsuleH: capsuleH
             )
             .zIndex(0)
 
             collapsedContent
-                .opacity(isExpanded ? 0 : 1)
+                .modifier(
+                    ProgressRampOpacity(progress: pillProgress, from: PillState.handoffProgress, to: 0)
+                )
                 .allowsHitTesting(!isExpanded)
                 .zIndex(1)
 
             searchBarRow
-                .opacity(isExpanded ? 1 : 0)
+                .modifier(
+                    PillMask(
+                        progress: pillWidthProgress,
+                        openWidth: pillOpenWidth,
+                        isDockDraggingUp: isDockDraggingUp,
+                        height: capsuleH,
+                        topInset: PillState.edgeGap
+                    )
+                )
+                .modifier(
+                    ProgressRampOpacity(
+                        progress: pillWidthProgress,
+                        from: PillState.searchRowStartProgress,
+                        to: PillState.searchRowSettledProgress
+                    )
+                )
                 .allowsHitTesting(isExpanded)
                 .zIndex(2)
 
@@ -182,11 +235,16 @@ struct BottomBarView: View {
                 .font(.system(size: magGlassSize, weight: .bold))
                 .foregroundStyle(palette.text)
                 .frame(width: magGlassSize, height: magGlassSize)
-                .matchedGeometryEffect(
-                    id: "magnifyingGlass_icon", in: animation, isSource: false
-                )
+                .frame(height: 80)
+                .modifier(ProgressRampOpacity(progress: pillWidthProgress, from: PillState.glassFadedOutProgress, to: 0))
                 .opacity(magGlassOpacity)
                 .allowsHitTesting(false)
+        }
+        .coordinateSpace(.named(Self.pillRowSpace))
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.width
+        } action: { width in
+            pillOpenWidth = width
         }
     }
 
@@ -241,32 +299,30 @@ struct BottomBarView: View {
     }
 
     private func handleSheetExpand() {
+        isDockDraggingUp = false
         let stateWillChange = state == .collapsed || state == .hidden
         if stateWillChange {
             text = ""
             state = .search
-        } else if toolbarProgress != 1.0 {
+        } else if pillProgress != 1.0 || pillWidthProgress != 1.0 {
             withAnimation(reduceMotion ? nil : AppTheme.Motion.sheet) {
-                toolbarProgress = 1.0
+                pillProgress = 1.0
+                pillWidthProgress = 1.0
             }
         }
 
-        if state == .search {
-            Task { @MainActor in
-                try? await Task.sleep(for: .seconds(0.05))
-                guard state == .search else { return }
-                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) {
-                    isFocused = true
-                }
-            }
+        if !stateWillChange, state == .search, Self.autoFocusesSearch {
+            isFocused = true
         }
     }
 
     private func handleSheetCollapse() {
         isFocused = false
-        if toolbarProgress != 0 && state == .collapsed {
+        isDockDraggingUp = false
+        if (pillProgress != 0 || pillWidthProgress != 0) && state == .collapsed {
             withAnimation(reduceMotion ? nil : AppTheme.Motion.sheet) {
-                toolbarProgress = 0
+                pillProgress = 0
+                pillWidthProgress = 0
             }
         }
     }
@@ -276,14 +332,19 @@ struct BottomBarView: View {
     }
 
     private func handleSheetDragProgress(_ fraction: CGFloat) {
+        let isDraggingUp = !isExpanded
+        isDockDraggingUp = isDraggingUp
         if fraction == 0 {
             withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) {
-                toolbarProgress = 0
+                pillProgress = 0
+                if !isDraggingUp { pillWidthProgress = 0 }
             }
         } else {
-            let quantized = (fraction * 25).rounded() / 25
-            if abs(toolbarProgress - quantized) >= 0.04 {
-                toolbarProgress = quantized
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                pillProgress = fraction
+                if !isDraggingUp { pillWidthProgress = fraction }
             }
         }
     }
@@ -299,6 +360,8 @@ struct BottomBarView: View {
             backdropOpacity: backdropOpacity,
             hideProgressBar: isTabOverlayVisible,
             instantCollapse: sheetInstantCollapse,
+            peekHeightRatio: state == .launchPeek ? launchPeekHeightRatio : nil,
+            stateMotion: sheetMotion,
             onDragStart: handleSheetDragStart,
             onExpand: handleSheetExpand,
             onCollapse: handleSheetCollapse,
@@ -307,11 +370,15 @@ struct BottomBarView: View {
         ) {
             sheetContent
         }
-        .animation(reduceMotion ? nil : AppTheme.Motion.sheet, value: state)
+        .animation(reduceMotion ? nil : sheetMotion, value: state)
         .dynamicTypeSize(.xSmall ... .accessibility3)
         .ignoresSafeArea(.keyboard)
         .onChange(of: tabCount) { oldCount, newCount in
             handleTabCountChange(oldCount, newCount)
+        }
+        .onAppear {
+            pillProgress = PillState(dock: state).progress
+            pillWidthProgress = pillProgress
         }
         .onChange(of: state) { oldState, newState in
             handleStateChange(oldState, newState)
@@ -334,7 +401,8 @@ struct BottomBarView: View {
         .onChange(of: sheetInstantCollapse) { _, instant in
             if instant {
                 withTransaction(Transaction(animation: nil)) {
-                    toolbarProgress = 0
+                    pillProgress = 0
+                    pillWidthProgress = 0
                 }
             }
         }
@@ -361,12 +429,12 @@ struct BottomBarView: View {
 
     private func handleStateChange(_ oldState: BottomBarState, _ newState: BottomBarState) {
         let showsMag =
-            newState == .collapsed || newState == .hidden
+            newState == .collapsed || newState == .hidden || newState == .launchPeek
             || newState == .search || newState == .submittingSearch
         let showsGear = newState == .browserSettings
         let showsFolder = newState == .knowledge
 
-        withAnimation(reduceMotion ? nil : AppTheme.Motion.sheet) {
+        withAnimation(reduceMotion ? nil : sheetMotion) {
             magGlassOpacity = showsMag ? 1.0 : 0.0
         }
         if !showsGear { gearIconOpacity = 0.0 }
@@ -379,25 +447,16 @@ struct BottomBarView: View {
             }
         }
 
-        let isExpandedTarget =
-            newState == .search || newState == .browserSettings
-            || newState == .siteSettings || newState == .knowledge
-            || newState == .submittingSearch
-        let targetProgress: CGFloat = isExpandedTarget ? 1.0 : 0.0
-        if toolbarProgress != targetProgress {
-            withAnimation(reduceMotion ? nil : AppTheme.Motion.sheet) {
-                toolbarProgress = targetProgress
+        isDockDraggingUp = false
+        let targetProgress = PillState(dock: newState).progress
+        if pillProgress != targetProgress || pillWidthProgress != targetProgress {
+            withAnimation(reduceMotion ? nil : sheetMotion) {
+                pillProgress = targetProgress
+                pillWidthProgress = targetProgress
             }
         }
 
-        let targetUrlOpacity: Double = isExpandedTarget ? 1.0 : 0.0
-        if urlTextOpacity != targetUrlOpacity {
-            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.05)) {
-                urlTextOpacity = targetUrlOpacity
-            }
-        }
-
-        if newState != .search {
+        if !newState.keepsSearchFieldFocused {
             DispatchQueue.main.async {
                 isFocused = false
             }
@@ -422,7 +481,7 @@ struct BottomBarView: View {
     }
 
     var searchBarRow: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 0) {
 
             ZStack(alignment: .leading) {
                 HStack(spacing: 6) {
@@ -481,11 +540,6 @@ struct BottomBarView: View {
                     ZStack {
                         Color.clear
                             .frame(width: magGlassSize, height: magGlassSize)
-                            .matchedGeometryEffect(
-                                id: "magnifyingGlass_icon",
-                                in: animation,
-                                isSource: isExpanded
-                            )
                         Image(systemName: "gearshape.fill")
                             .font(.system(size: historyIconSize, weight: .medium))
                             .foregroundStyle(palette.text.opacity(0.6))
@@ -501,10 +555,19 @@ struct BottomBarView: View {
                 .accessibilityIdentifier("bottombar.settings.expanded")
                 .accessibilityLabel("Settings")
                 .opacity(state == .siteSettings ? 0 : 1)
-                .allowsHitTesting(state != .siteSettings)
+                .allowsHitTesting(state == .browserSettings || state == .knowledge)
             }
-            .frame(width: state == .siteSettings ? 96 : 44, height: 44, alignment: .leading)
+            .frame(width: leadingSlotWidth, height: 44, alignment: .leading)
             .clipped()
+            .padding(.trailing, leadingSlotWidth > 0 ? 12 : 0)
+            .modifier(
+                PillEdgeRider(
+                    progress: pillWidthProgress,
+                    openWidth: pillOpenWidth,
+                    isDockDraggingUp: isDockDraggingUp,
+                    edge: .leading
+                )
+            )
 
             ZStack(alignment: .leading) {
                 if isFocused && state == .search && !ghostCompletion.isEmpty {
@@ -546,10 +609,22 @@ struct BottomBarView: View {
                     }
                     .lineLimit(1)
             }
-            .opacity(urlTextOpacity)
             .frame(height: 44)
+            .modifier(
+                SearchTextRider(
+                    progress: pillWidthProgress,
+                    openWidth: pillOpenWidth,
+                    isDockDraggingUp: isDockDraggingUp,
+                    glassLeadingInset: PillState.closedWidth / 2 - magGlassSize / 2,
+                    restingInset: searchTextRestingInset
+                )
+            )
+            .onGeometryChange(for: CGFloat.self) { proxy in
+                proxy.frame(in: .named(Self.pillRowSpace)).minX
+            } action: { minX in
+                searchTextRestingInset = minX
+            }
             .contentShape(Rectangle())
-            .onAppear { urlTextOpacity = isExpanded ? 1.0 : 0.0 }
             .onTapGesture {
                 if activeRowId != "_typed" {
                     withTransaction(Transaction(animation: nil)) {
@@ -644,15 +719,25 @@ struct BottomBarView: View {
                 .accessibilityLabel(
                     isIncognitoActive ? "Switch to regular tab" : "Open incognito tab"
                 )
-                .opacity(state == .search ? 1 : 0)
+                .opacity(showsIncognitoToggle ? 1 : 0)
                 .allowsHitTesting(state == .search)
                 .fixedSize(horizontal: true, vertical: false)
-                .frame(width: state == .search ? nil : 0, alignment: .trailing)
+                .frame(width: showsIncognitoToggle ? nil : 0, alignment: .trailing)
             }
+            .padding(.leading, 12)
+            .modifier(
+                PillEdgeRider(
+                    progress: pillWidthProgress,
+                    openWidth: pillOpenWidth,
+                    isDockDraggingUp: isDockDraggingUp,
+                    edge: .trailing
+                )
+            )
         }
-        .padding(.horizontal, 16)
+        .padding(.leading, leadingContentInset)
+        .padding(.trailing, trailingContentInset)
         .frame(height: capsuleH)
-        .padding(.top, 18)
+        .padding(.top, PillState.edgeGap)
         .onChange(of: isLoading) { _, loading in
             if loading {
                 if !isSpinning {
@@ -732,7 +817,7 @@ struct BottomBarView: View {
                 }
             }
         }
-        .padding(.top, state == .search ? 0 : 12)
+        .padding(.top, showsSearchLayout ? 0 : 12)
         .scrollContentBackground(.hidden)
         .contentMargins(
             .bottom,
@@ -935,9 +1020,6 @@ struct BottomBarView: View {
                 ZStack {
                     Color.clear
                         .frame(width: magGlassSize, height: magGlassSize)
-                        .matchedGeometryEffect(
-                            id: "magnifyingGlass_icon", in: animation, isSource: !isExpanded
-                        )
 
                     Image(systemName: "arrow.clockwise")
                         .resizable()
@@ -1143,39 +1225,52 @@ private struct FrostedPillBackground: View, Equatable {
     }
 }
 
-private struct URLPillChrome: View {
+private struct URLPillChrome: View, Animatable {
     let isIncognito: Bool
     let paletteUiElement: Color
     let paletteText: Color
     let colorScheme: ColorScheme
     let ambientTint: Color?
-    let isExpanded: Bool
+    var progress: CGFloat
+    let isDockDraggingUp: Bool
     let capsuleH: CGFloat
 
-    private let collapsedWidth: CGFloat = 80
-    private let topPad: CGFloat = 18
+    private var topPad: CGFloat { PillState.edgeGap }
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
 
     var body: some View {
         GeometryReader { geo in
-            FrostedPillBackground(
-                isIncognito: isIncognito,
-                colorScheme: colorScheme,
-                tint: paletteUiElement,
-                tintOpacity: isIncognito ? 0.45 : 0.65
+            let width = PillState.width(
+                progress: progress,
+                closedWidth: PillState.closedWidth,
+                openWidth: geo.size.width,
+                isDockDraggingUp: isDockDraggingUp
             )
-            .clipShape(Capsule())
-            .overlay(
-                Capsule()
-                    .fill((ambientTint ?? .clear).opacity(ambientTint == nil ? 0 : 0.10))
-            )
-            .overlay(Capsule().stroke(paletteText.opacity(0.15), lineWidth: 1))
-            .overlay(Capsule().stroke(ambientTintStroke, lineWidth: 1))
-            .frame(
-                width: isExpanded ? geo.size.width : collapsedWidth,
-                height: capsuleH
-            )
+            ZStack {
+                FrostedPillBackground(
+                    isIncognito: isIncognito,
+                    colorScheme: colorScheme,
+                    tint: paletteUiElement,
+                    tintOpacity: isIncognito ? 0.45 : 0.65
+                )
+                .frame(width: geo.size.width, height: capsuleH)
+                .mask {
+                    Capsule().frame(width: width, height: capsuleH)
+                }
+                Group {
+                    Capsule()
+                        .fill((ambientTint ?? .clear).opacity(ambientTint == nil ? 0 : 0.10))
+                    Capsule().stroke(paletteText.opacity(0.15), lineWidth: 1)
+                    Capsule().stroke(ambientTintStroke, lineWidth: 1)
+                }
+                .frame(width: width, height: capsuleH)
+            }
+            .frame(width: geo.size.width, height: capsuleH)
             .padding(.top, topPad)
-            .frame(maxWidth: .infinity, alignment: .top)
         }
         .frame(height: capsuleH + topPad)
         .allowsHitTesting(false)
@@ -1187,6 +1282,124 @@ private struct URLPillChrome: View {
         }
         let opacity = ContrastForeground.isLight(UIColor(tint)) ? 0.18 : 0.35
         return tint.opacity(opacity)
+    }
+}
+
+private struct ProgressRampOpacity: ViewModifier, Animatable {
+    var progress: CGFloat
+    let start: CGFloat
+    let end: CGFloat
+
+    init(progress: CGFloat, from start: CGFloat, to end: CGFloat) {
+        self.progress = progress
+        self.start = start
+        self.end = end
+    }
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.opacity(PillState.rampOpacity(progress: progress, from: start, to: end))
+    }
+}
+
+private struct PillMask: ViewModifier, Animatable {
+    var progress: CGFloat
+    let openWidth: CGFloat
+    let isDockDraggingUp: Bool
+    let height: CGFloat
+    let topInset: CGFloat
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.mask(alignment: .top) {
+            Capsule()
+                .frame(width: maskWidth, height: height)
+                .padding(.top, topInset)
+        }
+    }
+
+    private var maskWidth: CGFloat {
+        PillState.width(
+            progress: progress,
+            closedWidth: PillState.closedWidth,
+            openWidth: openWidth,
+            isDockDraggingUp: isDockDraggingUp
+        )
+    }
+}
+
+private struct PillEdgeRider: ViewModifier, Animatable {
+    var progress: CGFloat
+    let openWidth: CGFloat
+    let isDockDraggingUp: Bool
+    let edge: HorizontalEdge
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.offset(x: edge == .leading ? inset : -inset)
+    }
+
+    private var inset: CGFloat {
+        PillState.edgeInset(progress: progress, openWidth: openWidth, isDockDraggingUp: isDockDraggingUp)
+    }
+}
+
+private struct SearchTextRider: ViewModifier, Animatable {
+    var progress: CGFloat
+    let openWidth: CGFloat
+    let isDockDraggingUp: Bool
+    let glassLeadingInset: CGFloat
+    let restingInset: CGFloat
+
+    private let trailingFadeWidth: CGFloat = 16
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .mask(alignment: .leading) {
+                GeometryReader { geometry in
+                    let visibleWidth = max(0, geometry.size.width - trailingEncroachment)
+                    let fadeWidth = min(trailingFadeWidth, trailingEncroachment, visibleWidth)
+                    HStack(spacing: 0) {
+                        Rectangle()
+                        LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                            .frame(width: fadeWidth)
+                    }
+                    .frame(width: visibleWidth)
+                }
+            }
+            .offset(x: offset)
+    }
+
+    private var offset: CGFloat {
+        PillState.searchTextOffset(
+            progress: progress,
+            openWidth: openWidth,
+            glassLeadingInset: glassLeadingInset,
+            restingInset: restingInset,
+            isDockDraggingUp: isDockDraggingUp
+        )
+    }
+
+    private var trailingEncroachment: CGFloat {
+        let inset = PillState.edgeInset(progress: progress, openWidth: openWidth, isDockDraggingUp: isDockDraggingUp)
+        return max(0, inset + offset)
     }
 }
 

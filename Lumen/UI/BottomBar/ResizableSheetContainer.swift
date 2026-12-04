@@ -11,6 +11,8 @@ struct ResizableSheetContainer<Content: View>: View {
     var backdropOpacity: CGFloat
     var hideProgressBar: Bool = false
     var instantCollapse: Bool = false
+    var peekHeightRatio: CGFloat?
+    var stateMotion: Animation = AppTheme.Motion.sheet
     var onDragStart: (() -> Void)?
     var onExpand: (() -> Void)?
     var onCollapse: (() -> Void)?
@@ -27,6 +29,8 @@ struct ResizableSheetContainer<Content: View>: View {
     private let collapsedHeight: CGFloat = 80
     private let sliverHeight: CGFloat = 20
     private let handleHeight: CGFloat = 60
+    private let overscrollAllowance: CGFloat = 600
+    private var expandedCornerRadius: CGFloat { PillState.dockCornerRadius }
 
     init(
         isExpanded: Binding<Bool>,
@@ -38,6 +42,8 @@ struct ResizableSheetContainer<Content: View>: View {
         backdropOpacity: CGFloat = 1,
         hideProgressBar: Bool = false,
         instantCollapse: Bool = false,
+        peekHeightRatio: CGFloat? = nil,
+        stateMotion: Animation = AppTheme.Motion.sheet,
         onDragStart: (() -> Void)? = nil,
         onExpand: (() -> Void)? = nil,
         onCollapse: (() -> Void)? = nil,
@@ -54,6 +60,8 @@ struct ResizableSheetContainer<Content: View>: View {
         self.backdropOpacity = backdropOpacity
         self.hideProgressBar = hideProgressBar
         self.instantCollapse = instantCollapse
+        self.peekHeightRatio = peekHeightRatio
+        self.stateMotion = stateMotion
         self.onDragStart = onDragStart
         self.onExpand = onExpand
         self.onCollapse = onCollapse
@@ -65,8 +73,9 @@ struct ResizableSheetContainer<Content: View>: View {
     var body: some View {
         GeometryReader { outerGeometry in
             let screenHeight = outerGeometry.size.height
-            let sheetHeight = currentHeight(screenHeight: screenHeight)
-            let cornerR = animatedCornerRadius(screenHeight: screenHeight)
+            let panelHeight = screenHeight * expandedHeightRatio
+            let visibleHeight = currentHeight(screenHeight: screenHeight)
+            let cornerR = animatedCornerRadius(screenHeight: screenHeight, visibleHeight: visibleHeight)
 
             ZStack(alignment: .bottom) {
                 Color.black.opacity(0.35)
@@ -85,32 +94,12 @@ struct ResizableSheetContainer<Content: View>: View {
                 content()
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal, 16)
-                    .frame(height: sheetHeight, alignment: .top)
+                    .frame(height: panelHeight, alignment: .top)
                     .opacity(isCollapsed ? 0 : 1)
-                    .background(
+                    .background(alignment: .top) {
                         ZStack(alignment: .top) {
-                            Rectangle()
-                                .fill(.regularMaterial)
-                                .environment(\.colorScheme, palette.isIncognito ? .dark : colorScheme)
-                                .ignoresSafeArea(.all, edges: isExpanded ? .all : .bottom)
-                                .overlay(
-                                    Group {
-                                        if palette.isIncognito {
-                                            palette.background.opacity(0.85)
-                                        } else if colorScheme == .dark {
-                                            Color.black.opacity(0.28)
-                                        } else {
-                                            Color.white.opacity(0.22)
-                                        }
-                                    }
-                                    .ignoresSafeArea(.all, edges: isExpanded ? .all : .bottom)
-                                )
-                                .cornerRadius(cornerR, corners: [.topLeft, .topRight])
-                                .overlay(
-                                    RoundedCorner(radius: cornerR, corners: [.topLeft, .topRight])
-                                        .stroke(palette.text.opacity(0.15), lineWidth: 0.5)
-                                )
-                                .opacity(backdropOpacity)
+                            panelSurface(cornerRadius: cornerR)
+                                .frame(height: panelHeight + overscrollAllowance)
 
                             ProgressView(
                                 progress: progress,
@@ -121,7 +110,9 @@ struct ResizableSheetContainer<Content: View>: View {
                             .opacity(hideProgressBar ? 0 : 1)
                             .animation(.easeInOut(duration: 0.05), value: hideProgressBar)
                         }
-                    )
+                        .frame(height: panelHeight + overscrollAllowance, alignment: .top)
+                    }
+                    .offset(y: panelHeight - visibleHeight)
                     .gesture(
                         DragGesture(minimumDistance: 10, coordinateSpace: .global)
                             .updating($activeDragTranslation) { value, state, _ in
@@ -197,20 +188,46 @@ struct ResizableSheetContainer<Content: View>: View {
                             }
                     )
                     .animation(
-                        instantCollapse || reduceMotion ? nil : AppTheme.Motion.sheet,
+                        instantCollapse || reduceMotion ? nil : stateMotion,
                         value: SheetAnimationKey(
                             isExpanded: isExpanded,
                             expandedHeightRatio: expandedHeightRatio,
-                            isCollapsed: isCollapsed
+                            isCollapsed: isCollapsed,
+                            peekHeightRatio: peekHeightRatio
                         )
                     )
                     .zIndex(1)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             .ignoresSafeArea(.all, edges: isExpanded ? .all : .bottom)
+            .allowsHitTesting(peekHeightRatio == nil)
             .haptic(.snap, trigger: isExpanded)
             .haptic(.soft, trigger: isCollapsed)
         }
+    }
+
+    private var panelTint: Color {
+        if palette.isIncognito {
+            return palette.background.opacity(0.85)
+        }
+        return colorScheme == .dark ? Color.black.opacity(0.28) : Color.white.opacity(0.22)
+    }
+
+    private func panelSurface(cornerRadius: CGFloat) -> some View {
+        let shape = UnevenRoundedRectangle(
+            topLeadingRadius: cornerRadius,
+            topTrailingRadius: cornerRadius,
+            style: .circular
+        )
+        return ZStack {
+            shape
+                .fill(.regularMaterial)
+                .environment(\.colorScheme, palette.isIncognito ? .dark : colorScheme)
+            shape.fill(panelTint)
+            shape.stroke(palette.text.opacity(0.15), lineWidth: 0.5)
+        }
+        .ignoresSafeArea(.all, edges: isExpanded ? .all : .bottom)
+        .opacity(backdropOpacity)
     }
 
     private var effectiveDrag: CGFloat {
@@ -233,6 +250,10 @@ struct ResizableSheetContainer<Content: View>: View {
         let expandedH = screenHeight * expandedHeightRatio
         let drag = effectiveDrag
 
+        if isExpanded, let peekHeightRatio {
+            return screenHeight * peekHeightRatio
+        }
+
         if isExpanded {
             if drag < 0 {
                 return expandedH + logarithmicResistance(-drag)
@@ -246,13 +267,13 @@ struct ResizableSheetContainer<Content: View>: View {
         }
     }
 
-    private func animatedCornerRadius(screenHeight: CGFloat) -> CGFloat {
-        let expandedRadius: CGFloat = 39
-        let currentH = currentHeight(screenHeight: screenHeight)
-        let expandedH = screenHeight * expandedHeightRatio
-        let fraction = max(0, min(1, (currentH - collapsedHeight) / (expandedH - collapsedHeight)))
+    private func animatedCornerRadius(screenHeight: CGFloat, visibleHeight: CGFloat) -> CGFloat {
+        let fullyRoundedHeight = screenHeight * (peekHeightRatio ?? expandedHeightRatio)
+        let travel = fullyRoundedHeight - collapsedHeight
+        guard travel > 0 else { return expandedCornerRadius }
+        let fraction = max(0, min(1, (visibleHeight - collapsedHeight) / travel))
 
-        return expandedRadius * fraction
+        return expandedCornerRadius * fraction
     }
 }
 
@@ -260,4 +281,5 @@ private struct SheetAnimationKey: Equatable {
     let isExpanded: Bool
     let expandedHeightRatio: CGFloat
     let isCollapsed: Bool
+    let peekHeightRatio: CGFloat?
 }

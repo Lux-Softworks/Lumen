@@ -5,7 +5,7 @@ import UIKit
 struct BrowserView: View {
     @StateObject private var tabManager = TabManager(createDefaultTab: false)
 
-    @State private var isReady = false
+    @State private var sheetMotion: Animation = AppTheme.Motion.sheet
     @State private var incognitoActive: Bool = false
 
     @State private var bottomBarState: BottomBarState = .collapsed
@@ -241,7 +241,7 @@ struct BrowserView: View {
             }
             .onChange(of: bottomBarState) { _, newState in
                 let isExpanded =
-                    newState == .search || newState == .browserSettings
+                    newState == .launchPeek || newState == .search || newState == .browserSettings
                     || newState == .siteSettings || newState == .knowledge
                 if isExpanded && sheetInstantCollapse {
                     sheetInstantCollapse = false
@@ -254,14 +254,7 @@ struct BrowserView: View {
                 wireDownloadHandler()
                 HistoryStore.shared.loadIfNeeded()
                 SearchHistoryStore.shared.loadIfNeeded()
-                DispatchQueue.main.async {
-                    withAnimation(reduceMotion ? nil : .smooth(duration: 0.2)) {
-                        isReady = true
-                    }
-                    withAnimation(reduceMotion ? nil : AppTheme.Motion.sheet) {
-                        bottomBarState = .search
-                    }
-                }
+                beginLaunchSequence()
             }
     }
 
@@ -288,9 +281,6 @@ struct BrowserView: View {
                 .zIndex(10)
             bottomBarLayer(geometry: geometry)
                 .zIndex(11)
-            if !isReady {
-                launchScreen.zIndex(200)
-            }
         }
     }
 
@@ -404,22 +394,44 @@ struct BrowserView: View {
             .allowsHitTesting(false)
     }
 
-    private var launchScreen: some View {
-        ZStack {
-            AppTheme.Colors.background
-            AppTheme.Colors.accent.opacity(0.05)
-            Rectangle().fill(.ultraThinMaterial)
+    private static let launchRetargetDelay: Duration = .milliseconds(140)
+
+    private func beginLaunchSequence() {
+        guard !reduceMotion else {
+            bottomBarState = .search
+            return
         }
-        .ignoresSafeArea()
-        .transition(.opacity)
+        sheetMotion = AppTheme.Motion.launchSheet
+        DispatchQueue.main.async {
+            withAnimation(AppTheme.Motion.launchSheet) {
+                bottomBarState = .launchPeek
+            }
+            Task { @MainActor in
+                try? await Task.sleep(for: Self.launchRetargetDelay)
+                finishLaunchSequence()
+            }
+        }
+    }
+
+    private func finishLaunchSequence() {
+        guard bottomBarState == .launchPeek else {
+            sheetMotion = AppTheme.Motion.sheet
+            return
+        }
+        withAnimation(AppTheme.Motion.launchSheet) {
+            bottomBarState = .search
+        } completion: {
+            sheetMotion = AppTheme.Motion.sheet
+        }
     }
 
     @ViewBuilder
     private func liveWebView(tab: Tab, geometry: GeometryProxy) -> some View {
         HardenedWebView(
             viewModel: tab.viewModel,
-            bottomInset: (bottomBarState == .search || bottomBarState == .browserSettings
-                || bottomBarState == .siteSettings || bottomBarState == .knowledge)
+            bottomInset: (bottomBarState == .launchPeek || bottomBarState == .search
+                || bottomBarState == .browserSettings || bottomBarState == .siteSettings
+                || bottomBarState == .knowledge)
                 ? 0 : (bottomBarState == .hidden ? 20 : 80),
             safeAreaTop: getStatusBarHeight(geometry)
         )
@@ -733,6 +745,7 @@ struct BrowserView: View {
                 ? 1
                 : max(0, min(1, 1 - shrinkProgress)),
             sheetInstantCollapse: sheetInstantCollapse,
+            sheetMotion: sheetMotion,
             onTabsEmpty: {
                 DispatchQueue.main.async {
                     withAnimation(reduceMotion ? nil : AppTheme.Motion.sheet) {
@@ -1139,12 +1152,8 @@ private struct BottomBarFocusHandlers: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onChange(of: bottomBarState) { oldState, newState in
-                if oldState != .search && newState == .search {
-                    Task { @MainActor in
-                        try? await Task.sleep(for: .seconds(0.3))
-                        guard bottomBarState == .search else { return }
-                        isAddressBarFocused.wrappedValue = true
-                    }
+                if BottomBarState.focusesSearchField(from: oldState, to: newState), BottomBarView.autoFocusesSearch {
+                    isAddressBarFocused.wrappedValue = true
                 }
             }
     }
