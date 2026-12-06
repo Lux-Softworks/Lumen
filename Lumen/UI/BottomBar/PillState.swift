@@ -1,12 +1,12 @@
 import CoreGraphics
 
-enum PillState: Equatable {
+nonisolated enum PillState: Equatable {
     case closed
     case open
 
     static let closedWidth: CGFloat = 80
-    static let height: CGFloat = 48
-    static let edgeGap: CGFloat = 16
+    static let height: CGFloat = 50
+    static let edgeGap: CGFloat = 15
     static var dockCornerRadius: CGFloat { edgeGap + height / 2 }
     static let handoffProgress: CGFloat = 0.25
     static let glassFadedOutProgress: CGFloat = 0.3

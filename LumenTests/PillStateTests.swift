@@ -87,8 +87,8 @@ struct PillStateTests {
     }
 
     @Test func endContentSitsCentredInThePillEndCap() {
-        #expect(PillState.endCapInset(contentWidth: 19) == 14.5)
-        #expect(PillState.endCapInset(contentWidth: 44) == 2)
+        #expect(PillState.endCapInset(contentWidth: 19) == 15.5)
+        #expect(PillState.endCapInset(contentWidth: 44) == 3)
     }
 
     @Test func endContentWiderThanThePillGetsNoInset() {
