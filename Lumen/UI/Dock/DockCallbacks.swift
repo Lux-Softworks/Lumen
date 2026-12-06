@@ -1,7 +1,7 @@
 import Foundation
 
 struct DockCallbacks {
-    var onRequestState: (BottomBarState) -> Void
+    var onRequestState: (DockState) -> Void
     var onTextChange: (String) -> Void
     var onFocusChange: (Bool) -> Void
     var onSubmitSwap: () -> Void

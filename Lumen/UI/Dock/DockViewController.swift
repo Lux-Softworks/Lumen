@@ -37,11 +37,11 @@ final class DockViewController: UIViewController, UIGestureRecognizerDelegate {
     private var geometry: DockGeometry?
     private var keyboardCurve: DockCurve = .keyboardFallback
     private var hasStarted = false
-    private var pendingState: BottomBarState?
+    private var pendingState: DockState?
     private var isAwaitingLaunchIntro = false
-    private var dockState: BottomBarState = .collapsed
+    private var dockState: DockState = .collapsed
     private var runningIsSubmit = false
-    private var deferredState: BottomBarState?
+    private var deferredState: DockState?
     private var unfiredActions: [DockTimedAction] = []
     private var isApplying = false
     private var isCoverVisible = false
@@ -477,7 +477,7 @@ extension DockViewController {
 }
 
 extension DockViewController {
-    private func handleStateChange(to newState: BottomBarState) {
+    private func handleStateChange(to newState: DockState) {
         if newState != dockState {
             cancelPan()
         }
@@ -485,7 +485,7 @@ extension DockViewController {
         pendingRelease = nil
     }
 
-    private func transition(to newState: BottomBarState) {
+    private func transition(to newState: DockState) {
         let isSubmitRunning = runningIsSubmit && animator.isRunning
         let context = DockTransitionContext(
             currentState: dockState,
@@ -502,7 +502,7 @@ extension DockViewController {
         return hasStarted ? .laidOut : .firstBounds
     }
 
-    private func execute(_ plan: DockTransitionPlan, newState: BottomBarState) {
+    private func execute(_ plan: DockTransitionPlan, newState: DockState) {
         if !hasStarted, plan == .launch || plan == .rest {
             guard LaunchIntro.shared.isFinished else {
                 awaitLaunchIntro(thenEnter: newState)
@@ -574,7 +574,7 @@ extension DockViewController {
 
     private func retarget(
         with builder: DockTransitionBuilder,
-        to newState: BottomBarState,
+        to newState: DockState,
         geometry: DockGeometry,
         reduceMotion: Bool
     ) {
@@ -608,7 +608,7 @@ extension DockViewController {
         _ sequence: DockSequence,
         elapsedOffset: Double = 0,
         timeBase: DockTimeBase = .startingNow,
-        entering state: BottomBarState
+        entering state: DockState
     ) {
         guard let geometry else { return }
         let isSubmit = state == .submittingSearch
@@ -646,7 +646,7 @@ extension DockViewController {
         }
     }
 
-    private func rest(at state: BottomBarState, focusesField: Bool) {
+    private func rest(at state: DockState, focusesField: Bool) {
         guard let geometry else { return }
         clock.cancel()
         submitEndScheduler.cancelAll()
@@ -725,7 +725,7 @@ extension DockViewController {
         )
     }
 
-    private func awaitLaunchIntro(thenEnter state: BottomBarState) {
+    private func awaitLaunchIntro(thenEnter state: DockState) {
         pendingState = state
         guard !isAwaitingLaunchIntro else { return }
         isAwaitingLaunchIntro = true
@@ -758,7 +758,7 @@ extension DockViewController {
         execute(DockTransitionPlanner.plan(for: context), newState: deferred)
     }
 
-    private func enter(_ state: BottomBarState) {
+    private func enter(_ state: DockState) {
         if hostedModel.state != state {
             hostedModel.state = state
         }
@@ -795,7 +795,7 @@ extension DockViewController {
         }
     }
 
-    private func updateInteraction(for state: BottomBarState) {
+    private func updateInteraction(for state: DockState) {
         rootView.sheet.topRow.isSearchRowInteractive = DockLayout.isExpanded(state)
         setReachable(collapsedControlsHost?.view, !DockLayout.isExpanded(state))
         setReachable(bodyHosts[.suggestions]?.view, state == .search)
@@ -1052,14 +1052,14 @@ extension DockViewController {
 }
 
 private struct DockPendingRelease {
-    let target: BottomBarState
-    let startState: BottomBarState
+    let target: DockState
+    let startState: DockState
     let fingerVelocity: Double
 }
 
 private struct DockPanSession {
     let startFrame: DockFrame
-    let startState: BottomBarState
+    let startState: DockState
     var hasDismissedKeyboard = false
 
     var isExpanded: Bool {
@@ -1151,7 +1151,7 @@ extension DockViewController {
         guard let session = pan, let geometry else { return }
         pan = nil
         let expands = DockPan.shouldExpand(translation: translation, velocity: velocity, isExpanded: session.isExpanded)
-        let target: BottomBarState
+        let target: DockState
         if session.isExpanded {
             target = expands ? session.startState : .collapsed
         } else {

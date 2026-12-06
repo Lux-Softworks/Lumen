@@ -10,13 +10,13 @@ struct DockFieldLimitTests {
     nonisolated static let incognitoWithText = DockTrailingContent(hasText: true, incognitoLabelShare: 88)
     nonisolated static let midTransition: Double = 0.05
 
-    private static func frame(for state: BottomBarState, content: DockTrailingContent) -> DockFrame {
+    private static func frame(for state: DockState, content: DockTrailingContent) -> DockFrame {
         DockLayout.frame(for: state, geometry: phoneGeometry, carryingCoverFrom: nil, content: content)
     }
 
     private static func transition(
-        from fromState: BottomBarState,
-        to toState: BottomBarState,
+        from fromState: DockState,
+        to toState: DockState,
         content: DockTrailingContent
     ) -> DockSequence {
         DockTimeline.transition(
@@ -29,7 +29,7 @@ struct DockFieldLimitTests {
         )
     }
 
-    private static func encroachment(of state: BottomBarState, content: DockTrailingContent) -> Double {
+    private static func encroachment(of state: DockState, content: DockTrailingContent) -> Double {
         DockAppearance.make(frame: frame(for: state, content: content), geometry: phoneGeometry)[.searchTextEncroachment]
     }
 

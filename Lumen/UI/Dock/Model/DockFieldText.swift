@@ -5,7 +5,7 @@ nonisolated enum DockFieldText {
 
     private static let urlChromePrefixes = ["https://www.", "http://www.", "https://", "http://"]
 
-    static func displayed(state: BottomBarState, text: String, currentURL: URL?) -> String {
+    static func displayed(state: DockState, text: String, currentURL: URL?) -> String {
         switch state {
         case .browserSettings:
             return "Browser Settings"
@@ -31,7 +31,7 @@ nonisolated enum DockFieldText {
 
     static func completion(
         typed: String,
-        state: BottomBarState,
+        state: DockState,
         isFocused: Bool,
         searchQueries: some Sequence<String>,
         historyURLs: some Sequence<String>

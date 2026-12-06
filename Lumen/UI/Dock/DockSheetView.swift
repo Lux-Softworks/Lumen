@@ -121,7 +121,7 @@ final class DockSheetView: UIView {
         )
     }
 
-    private func layoutBody(_ body: DockBody, top: Double, state: BottomBarState, screenHeight: Double) {
+    private func layoutBody(_ body: DockBody, top: Double, state: DockState, screenHeight: Double) {
         guard let bodyView = bodyViews[body], let geometry else { return }
         let visibleHeight = DockLayout.visibleHeight(for: state, screenHeight: screenHeight)
         bodyView.frame = CGRect(

@@ -20,7 +20,7 @@ nonisolated struct DockSegment: Equatable, Sendable {
 }
 
 nonisolated enum DockAction: Equatable, Sendable {
-    case focusField, unfocusField, requestState(BottomBarState), submitSwap
+    case focusField, unfocusField, requestState(DockState), submitSwap
     case haptic(DockHaptic), deactivateBody(DockBody)
 }
 
@@ -33,7 +33,7 @@ nonisolated struct DockSequence: Equatable, Sendable {
     let start: DockFrame
     let segments: [DockSegment]
     let actions: [DockTimedAction]
-    let finalState: BottomBarState
+    let finalState: DockState
 
     func frame(at elapsed: Double) -> DockFrame {
         var frame = start

@@ -30,7 +30,7 @@ final class DockSearchField: UIView, DockFocusableField, UITextFieldDelegate, UI
     private let completionLabel = UILabel()
     private let textEdgeFade = CAGradientLayer()
     private var palette = ActivePalette.standard
-    private var state: BottomBarState = .collapsed
+    private var state: DockState = .collapsed
     private var text = ""
     private var displayedText = ""
     private var completion = ""
@@ -74,7 +74,7 @@ final class DockSearchField: UIView, DockFocusableField, UITextFieldDelegate, UI
         render()
     }
 
-    func apply(state: BottomBarState, text: String, currentURL: URL?) {
+    func apply(state: DockState, text: String, currentURL: URL?) {
         self.state = state
         self.text = text
         displayedText = DockFieldText.displayed(state: state, text: text, currentURL: currentURL)

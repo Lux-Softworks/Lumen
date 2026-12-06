@@ -79,7 +79,7 @@ final class DockLeadingSlot: UIView {
         renderColors()
     }
 
-    func apply(state: BottomBarState, canGoBack: Bool, canGoForward: Bool) {
+    func apply(state: DockState, canGoBack: Bool, canGoForward: Bool) {
         siteGroup.isUserInteractionEnabled = state == .siteSettings
         settingsButton.isUserInteractionEnabled = state == .browserSettings || state == .knowledge
         guard canGoBack != self.canGoBack || canGoForward != self.canGoForward else { return }

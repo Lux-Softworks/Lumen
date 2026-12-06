@@ -38,7 +38,7 @@ nonisolated enum DockLayout {
     private static let reloadGlyphWidth: Double = 18
     private static let trailingContentChannels: [DockChannel] = [.clearAlpha, .fieldTrailingReserve]
 
-    static func visibleHeight(for state: BottomBarState, screenHeight: Double) -> Double {
+    static func visibleHeight(for state: DockState, screenHeight: Double) -> Double {
         switch state {
         case .hidden: hiddenHeight
         case .collapsed: collapsedHeight
@@ -49,19 +49,19 @@ nonisolated enum DockLayout {
         }
     }
 
-    static func sheetHeight(for state: BottomBarState, geometry: DockGeometry) -> Double {
+    static func sheetHeight(for state: DockState, geometry: DockGeometry) -> Double {
         guard state == .search, let keyboardHeight = geometry.keyboardHeight, keyboardHeight > 0 else {
             return visibleHeight(for: state, screenHeight: geometry.screenHeight)
         }
         return min(keyboardHeight + searchClearanceAboveKeyboard, knowledgeRatio * geometry.screenHeight)
     }
 
-    static func isExpanded(_ state: BottomBarState) -> Bool {
+    static func isExpanded(_ state: DockState) -> Bool {
         state != .hidden && state != .collapsed
     }
 
     static func frame(
-        for state: BottomBarState,
+        for state: DockState,
         geometry: DockGeometry,
         carryingCoverFrom previous: DockFrame?,
         content: DockTrailingContent = .empty
@@ -120,7 +120,7 @@ nonisolated enum DockLayout {
         condition ? 1 : 0
     }
 
-    private static func leadingSlotWidth(for state: BottomBarState) -> Double {
+    private static func leadingSlotWidth(for state: DockState) -> Double {
         switch state {
         case .siteSettings: 96
         case .browserSettings, .knowledge: 44
@@ -128,7 +128,7 @@ nonisolated enum DockLayout {
         }
     }
 
-    private static func leadingContentInset(for state: BottomBarState) -> Double {
+    private static func leadingContentInset(for state: DockState) -> Double {
         switch state {
         case .siteSettings: glyphAlignedInset(buttonWidth: siteLinkButtonWidth, glyphWidth: siteLinkGlyphWidth)
         case .browserSettings, .knowledge: glyphAlignedInset(buttonWidth: settingsButtonWidth, glyphWidth: settingsGlyphWidth)
@@ -136,21 +136,21 @@ nonisolated enum DockLayout {
         }
     }
 
-    private static func showsIncognitoToggle(in state: BottomBarState) -> Bool {
+    private static func showsIncognitoToggle(in state: DockState) -> Bool {
         switch state {
         case .launchPeek, .search, .hidden, .collapsed: true
         default: false
         }
     }
 
-    private static func showsMagGlass(in state: BottomBarState) -> Bool {
+    private static func showsMagGlass(in state: DockState) -> Bool {
         switch state {
         case .collapsed, .hidden, .launchPeek, .search, .submittingSearch: true
         default: false
         }
     }
 
-    private static func showsSuggestions(in state: BottomBarState) -> Bool {
+    private static func showsSuggestions(in state: DockState) -> Bool {
         showsMagGlass(in: state)
     }
 

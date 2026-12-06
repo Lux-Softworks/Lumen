@@ -5,7 +5,7 @@ final class DockRootView: UIView {
     let backdrop = UIView()
     let sheet = DockSheetView()
     var onEscape: (() -> Bool)?
-    var state: BottomBarState = .collapsed {
+    var state: DockState = .collapsed {
         didSet {
             sheet.acceptsKnowledgeBand = state == .collapsed
             sheet.accessibilityViewIsModal = DockVoiceOver.isModal(state)

@@ -7,7 +7,7 @@ struct BrowserView: View {
 
     @State private var incognitoActive: Bool = false
 
-    @State private var bottomBarState: BottomBarState = .collapsed
+    @State private var dockState: DockState = .collapsed
     @State private var pendingSubmit: PendingSubmit?
 
     @State private var activeTabViewState: TabViewState = .fullScreen
@@ -96,11 +96,11 @@ struct BrowserView: View {
 
     private func commitScrollUpdate(
         newTopBarOffset: CGFloat,
-        newBottomBarState: BottomBarState,
+        newDockState: DockState,
         newAccumulator: CGFloat
     ) {
         let topChanged = newTopBarOffset != topBarOffset
-        let barChanged = newBottomBarState != bottomBarState
+        let barChanged = newDockState != dockState
         let accChanged = newAccumulator != scrollDownAccumulator
 
         guard topChanged || barChanged || accChanged else { return }
@@ -112,7 +112,7 @@ struct BrowserView: View {
             if topChanged || barChanged {
                 withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) {
                     if topChanged { topBarOffset = newTopBarOffset }
-                    if barChanged { bottomBarState = newBottomBarState }
+                    if barChanged { dockState = newDockState }
                 }
             }
         }
@@ -196,7 +196,7 @@ struct BrowserView: View {
                     webViewReady: $webViewReady,
                     coverFinished: coverFinished,
                     pageCommitted: $pageCommitted,
-                    bottomBarState: $bottomBarState,
+                    dockState: $dockState,
                     onFadeIn: fadeInWebView
                 ))
             .applyTabManagerHandlers(
@@ -204,12 +204,12 @@ struct BrowserView: View {
                 activeTabViewState: $activeTabViewState,
                 shrinkProgress: $shrinkProgress,
                 webViewReady: $webViewReady,
-                bottomBarState: $bottomBarState
+                dockState: $dockState
             )
             .applyActiveTabChangedHandlers(
                 tabManager: tabManager,
                 activeTabViewState: $activeTabViewState,
-                bottomBarState: $bottomBarState,
+                dockState: $dockState,
                 webViewReady: $webViewReady,
                 addressBarUnfocusRequest: $addressBarUnfocusRequest
             )
@@ -250,7 +250,7 @@ struct BrowserView: View {
 
     @ViewBuilder
     private func mainContent(geometry: GeometryProxy) -> some View {
-        let isDockModal = DockVoiceOver.isModal(bottomBarState)
+        let isDockModal = DockVoiceOver.isModal(dockState)
         ZStack(alignment: .top) {
             backgroundLayer(geometry: geometry)
                 .accessibilityHidden(isDockModal)
@@ -267,7 +267,7 @@ struct BrowserView: View {
             knowledgeIndicatorLayer(geometry: geometry)
                 .accessibilityHidden(isDockModal)
                 .zIndex(9)
-            bottomBarLayer(geometry: geometry)
+            dockLayer(geometry: geometry)
                 .zIndex(11)
         }
     }
@@ -322,7 +322,7 @@ struct BrowserView: View {
                 liveWebView(tab: tab, geometry: geometry)
                     .opacity(showLive ? 1 : 0)
                     .dynamicTypeSize(.large)
-            } else if tabsEmpty && bottomBarState == .submittingSearch {
+            } else if tabsEmpty && dockState == .submittingSearch {
                 Color.black
                     .ignoresSafeArea()
             } else if tabsEmpty {
@@ -358,8 +358,8 @@ struct BrowserView: View {
     }
 
     @ViewBuilder
-    private func bottomBarLayer(geometry: GeometryProxy) -> some View {
-        bottomBar()
+    private func dockLayer(geometry: GeometryProxy) -> some View {
+        dock()
             .frame(maxHeight: .infinity, alignment: .bottom)
             .allowsHitTesting(activeTabViewState != .expanding)
     }
@@ -375,7 +375,7 @@ struct BrowserView: View {
 
     private func beginLaunchSequence() {
         withTransaction(Transaction(animation: nil)) {
-            bottomBarState = reduceMotion ? .search : .launchPeek
+            dockState = reduceMotion ? .search : .launchPeek
         }
     }
 
@@ -383,10 +383,10 @@ struct BrowserView: View {
     private func liveWebView(tab: Tab, geometry: GeometryProxy) -> some View {
         HardenedWebView(
             viewModel: tab.viewModel,
-            bottomInset: (bottomBarState == .launchPeek || bottomBarState == .search
-                || bottomBarState == .browserSettings || bottomBarState == .siteSettings
-                || bottomBarState == .knowledge)
-                ? 0 : (bottomBarState == .hidden ? 20 : 80),
+            bottomInset: (dockState == .launchPeek || dockState == .search
+                || dockState == .browserSettings || dockState == .siteSettings
+                || dockState == .knowledge)
+                ? 0 : (dockState == .hidden ? 20 : 80),
             safeAreaTop: getStatusBarHeight(geometry)
         )
         .id(tab.id)
@@ -400,25 +400,25 @@ struct BrowserView: View {
             scrollDownAccumulator = 0
 
             tab.viewModel.onScrollUpdate = { offset, delta, contentHeight, frameHeight in
-                guard bottomBarState == .collapsed || bottomBarState == .hidden else { return }
+                guard dockState == .collapsed || dockState == .hidden else { return }
 
                 let maxScroll = contentHeight - frameHeight
                 let statusBarHeight = getStatusBarHeight(geometry)
 
                 var newTopBarOffset = topBarOffset
-                var newBottomBarState = bottomBarState
+                var newDockState = dockState
                 var newAccumulator = scrollDownAccumulator
 
                 if offset < 100 {
                     newAccumulator = 0
-                    if topBarOffset != statusBarHeight || bottomBarState == .hidden {
+                    if topBarOffset != statusBarHeight || dockState == .hidden {
                         newTopBarOffset = statusBarHeight
-                        newBottomBarState = .collapsed
+                        newDockState = .collapsed
                     }
                     if offset <= 0 {
                         commitScrollUpdate(
                             newTopBarOffset: newTopBarOffset,
-                            newBottomBarState: newBottomBarState,
+                            newDockState: newDockState,
                             newAccumulator: newAccumulator
                         )
                         return
@@ -429,7 +429,7 @@ struct BrowserView: View {
                     newAccumulator = 0
                     commitScrollUpdate(
                         newTopBarOffset: newTopBarOffset,
-                        newBottomBarState: newBottomBarState,
+                        newDockState: newDockState,
                         newAccumulator: newAccumulator
                     )
                     return
@@ -443,19 +443,19 @@ struct BrowserView: View {
 
                 if delta > 3 {
                     newAccumulator = min(scrollDownAccumulator + delta, 300)
-                    if newAccumulator > 120 && bottomBarState == .collapsed {
-                        newBottomBarState = .hidden
+                    if newAccumulator > 120 && dockState == .collapsed {
+                        newDockState = .hidden
                     }
                 } else if delta < -10 {
                     newAccumulator = 0
-                    if bottomBarState == .hidden {
-                        newBottomBarState = .collapsed
+                    if dockState == .hidden {
+                        newDockState = .collapsed
                     }
                 }
 
                 commitScrollUpdate(
                     newTopBarOffset: newTopBarOffset,
-                    newBottomBarState: newBottomBarState,
+                    newDockState: newDockState,
                     newAccumulator: newAccumulator
                 )
             }
@@ -471,9 +471,9 @@ struct BrowserView: View {
                     let currentURL = tab.viewModel.currentURL?.absoluteString ?? ""
                     let isBlank = currentURL.isEmpty || currentURL == "about:blank"
 
-                    if !isBlank && bottomBarState != .search && bottomBarState != .browserSettings
-                        && bottomBarState != .siteSettings && bottomBarState != .knowledge {
-                        bottomBarState = .collapsed
+                    if !isBlank && dockState != .search && dockState != .browserSettings
+                        && dockState != .siteSettings && dockState != .knowledge {
+                        dockState = .collapsed
                     }
                 }
             }
@@ -603,7 +603,7 @@ struct BrowserView: View {
         }
     }
 
-    private func bottomBar() -> some View {
+    private func dock() -> some View {
         let viewModel = activeTab?.viewModel
         
         return DockRepresentable(
@@ -616,7 +616,7 @@ struct BrowserView: View {
 
     private func dockInputs(viewModel: BrowserViewModel?) -> DockInputs {
         DockInputs(
-            state: bottomBarState,
+            state: dockState,
             text: urlBinding.wrappedValue,
             isLoading: viewModel?.isLoading ?? false,
             progress: viewModel?.estimatedProgress ?? 0,
@@ -627,7 +627,7 @@ struct BrowserView: View {
             canGoBack: viewModel?.canGoBack ?? false,
             canGoForward: viewModel?.canGoForward ?? false,
             isIncognitoActive: incognitoActive,
-            surfaceOpacity: bottomBarState == .search
+            surfaceOpacity: dockState == .search
                 ? 1
                 : Double(max(0, min(1, 1 - shrinkProgress))),
             isNavigationCoverVisible: showNavigationCover,
@@ -660,7 +660,7 @@ struct BrowserView: View {
             },
             onNavigate: { url in
                 viewModel?.navigate(to: url)
-                bottomBarState = .collapsed
+                dockState = .collapsed
             }
         )
     }
@@ -669,7 +669,7 @@ struct BrowserView: View {
         DockCallbacks(
             onRequestState: { state in
                 withTransaction(Transaction(animation: nil)) {
-                    bottomBarState = state
+                    dockState = state
                 }
             },
             onTextChange: { text in
@@ -729,7 +729,7 @@ struct BrowserView: View {
     private func handleOpenKnowledgeSource(_ url: URL) {
         tabManager.newTab()
         tabManager.activeTab?.viewModel.loadURL(url)
-        bottomBarState = .collapsed
+        dockState = .collapsed
     }
 
     private func wireDownloadHandler() {
@@ -836,23 +836,23 @@ struct BrowserView: View {
     private func handleSearchFromCarousel() {
         guard !isTransitioning else { return }
         withAnimation(reduceMotion ? nil : AppTheme.Motion.sheet) {
-            bottomBarState = .search
+            dockState = .search
         }
     }
 
     private func handleSettingsPressed() {
         withAnimation(reduceMotion ? nil : AppTheme.Motion.sheet) {
-            if bottomBarState == .browserSettings || bottomBarState == .siteSettings {
-                bottomBarState = .collapsed
+            if dockState == .browserSettings || dockState == .siteSettings {
+                dockState = .collapsed
             } else {
                 if activeTabViewState != .fullScreen {
-                    bottomBarState = .browserSettings
+                    dockState = .browserSettings
                 } else if let url = activeTab?.viewModel.currentURL,
                     !url.absoluteString.isEmpty,
                     url.absoluteString != "about:blank" {
-                    bottomBarState = .siteSettings
+                    dockState = .siteSettings
                 } else {
-                    bottomBarState = .browserSettings
+                    dockState = .browserSettings
                 }
             }
         }
@@ -880,14 +880,14 @@ struct BrowserView: View {
         }
 
         beginNavigation()
-        bottomBarState = .submittingSearch
+        dockState = .submittingSearch
         webViewReady = false
         pendingSubmit = PendingSubmit(query: query, tabsEmpty: tabsEmpty, hasValidPage: hasValidPage)
     }
 
     private func handleSubmitSwap() {
         withTransaction(Transaction(animation: nil)) {
-            bottomBarState = .collapsed
+            dockState = .collapsed
         }
         
         guard let submit = pendingSubmit else { return }
@@ -951,7 +951,7 @@ struct BrowserView: View {
             UIPasteboard.general.string = urlText
         }
         withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) {
-            bottomBarState = .collapsed
+            dockState = .collapsed
         }
     }
 
@@ -1008,7 +1008,7 @@ private struct PageLoadHandlers: ViewModifier {
     @Binding var webViewReady: Bool
     let coverFinished: Bool
     @Binding var pageCommitted: Bool
-    @Binding var bottomBarState: BottomBarState
+    @Binding var dockState: DockState
     var onFadeIn: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -1016,9 +1016,9 @@ private struct PageLoadHandlers: ViewModifier {
         content
             .onChange(of: pageReadyToken) {
                 pageCommitted = true
-                if bottomBarState == .hidden {
+                if dockState == .hidden {
                     withAnimation(reduceMotion ? nil : .smooth(duration: 0.2)) {
-                        bottomBarState = .collapsed
+                        dockState = .collapsed
                     }
                 }
                 if !webViewReady {
@@ -1030,14 +1030,14 @@ private struct PageLoadHandlers: ViewModifier {
                 onFadeIn()
             }
             .onChange(of: isActiveTabLoading) { _, isLoading in
-                guard bottomBarState != .submittingSearch else { return }
+                guard dockState != .submittingSearch else { return }
 
                 if !isLoading && activeTabProgress >= 0.99 && !webViewReady {
                     pageCommitted = true
                 }
             }
             .onChange(of: activeTabProgress) { _, progress in
-                guard bottomBarState != .submittingSearch else { return }
+                guard dockState != .submittingSearch else { return }
 
                 if progress >= 0.99 && !isActiveTabLoading && !webViewReady {
                     pageCommitted = true
@@ -1045,7 +1045,7 @@ private struct PageLoadHandlers: ViewModifier {
             }
             .onChange(of: coverFinished) { _, finished in
                 guard finished && pageCommitted && !webViewReady else { return }
-                guard bottomBarState != .submittingSearch else { return }
+                guard dockState != .submittingSearch else { return }
                 onFadeIn()
             }
     }
@@ -1056,7 +1056,7 @@ private struct TabManagerHandlers: ViewModifier {
     @Binding var activeTabViewState: TabViewState
     @Binding var shrinkProgress: CGFloat
     @Binding var webViewReady: Bool
-    @Binding var bottomBarState: BottomBarState
+    @Binding var dockState: DockState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
@@ -1076,7 +1076,7 @@ private struct TabManagerHandlers: ViewModifier {
 private struct ActiveTabChangedHandlers: ViewModifier {
     let tabManager: TabManager
     @Binding var activeTabViewState: TabViewState
-    @Binding var bottomBarState: BottomBarState
+    @Binding var dockState: DockState
     @Binding var webViewReady: Bool
     @Binding var addressBarUnfocusRequest: Int
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -1090,7 +1090,7 @@ private struct ActiveTabChangedHandlers: ViewModifier {
                     }
                 }
 
-                if bottomBarState == .submittingSearch { return }
+                if dockState == .submittingSearch { return }
 
                 if activeTabViewState == .shrunk || activeTabViewState == .expanding {
                     return
@@ -1099,7 +1099,7 @@ private struct ActiveTabChangedHandlers: ViewModifier {
                 guard let newTab = tabManager.tabs.first(where: { $0.id == newId }) else {
                     if !tabManager.tabs.isEmpty {
                         DispatchQueue.main.async {
-                            withAnimation(reduceMotion ? nil : AppTheme.Motion.sheet) { bottomBarState = .search }
+                            withAnimation(reduceMotion ? nil : AppTheme.Motion.sheet) { dockState = .search }
                         }
                     }
                     return
@@ -1112,10 +1112,10 @@ private struct ActiveTabChangedHandlers: ViewModifier {
                 if hasValidURL || isActivelyLoading || hasPendingURL {
                     DispatchQueue.main.async {
                         webViewReady = true
-                        bottomBarState = .collapsed
+                        dockState = .collapsed
                     }
                 } else {
-                    bottomBarState = .search
+                    dockState = .search
                 }
             }
     }
@@ -1127,7 +1127,7 @@ extension View {
         activeTabViewState: Binding<TabViewState>,
         shrinkProgress: Binding<CGFloat>,
         webViewReady: Binding<Bool>,
-        bottomBarState: Binding<BottomBarState>
+        dockState: Binding<DockState>
     ) -> some View {
         modifier(
             TabManagerHandlers(
@@ -1135,14 +1135,14 @@ extension View {
                 activeTabViewState: activeTabViewState,
                 shrinkProgress: shrinkProgress,
                 webViewReady: webViewReady,
-                bottomBarState: bottomBarState
+                dockState: dockState
             ))
     }
 
     fileprivate func applyActiveTabChangedHandlers(
         tabManager: TabManager,
         activeTabViewState: Binding<TabViewState>,
-        bottomBarState: Binding<BottomBarState>,
+        dockState: Binding<DockState>,
         webViewReady: Binding<Bool>,
         addressBarUnfocusRequest: Binding<Int>
     ) -> some View {
@@ -1150,7 +1150,7 @@ extension View {
             ActiveTabChangedHandlers(
                 tabManager: tabManager,
                 activeTabViewState: activeTabViewState,
-                bottomBarState: bottomBarState,
+                dockState: dockState,
                 webViewReady: webViewReady,
                 addressBarUnfocusRequest: addressBarUnfocusRequest
             ))

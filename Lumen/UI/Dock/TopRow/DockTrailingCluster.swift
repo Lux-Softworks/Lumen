@@ -87,7 +87,7 @@ final class DockTrailingCluster: UIView {
         )
     }
 
-    func apply(state: BottomBarState, isLoading: Bool, animated: Bool) {
+    func apply(state: DockState, isLoading: Bool, animated: Bool) {
         reloadButton.isUserInteractionEnabled = state == .siteSettings
         incognitoToggle.isUserInteractionEnabled = state == .search
         updateSpin(isLoading: isLoading, animated: animated)

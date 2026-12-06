@@ -11,7 +11,7 @@ nonisolated enum PillState: Equatable {
     static let searchRowStartProgress: CGFloat = 0.2
     static let searchRowSettledProgress: CGFloat = 0.75
 
-    init(dock: BottomBarState) {
+    init(dock: DockState) {
         switch dock {
         case .hidden, .collapsed:
             self = .closed

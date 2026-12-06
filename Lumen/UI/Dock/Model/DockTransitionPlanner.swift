@@ -15,11 +15,11 @@ nonisolated enum DockTransitionPlan: Equatable, Sendable {
 }
 
 nonisolated struct DockTransitionContext: Equatable, Sendable {
-    let currentState: BottomBarState
+    let currentState: DockState
     let layoutStatus: DockLayoutStatus
-    let runningFinalState: BottomBarState?
+    let runningFinalState: DockState?
     let runningIsSubmit: Bool
-    let newState: BottomBarState
+    let newState: DockState
 }
 
 nonisolated enum DockTransitionPlanner {

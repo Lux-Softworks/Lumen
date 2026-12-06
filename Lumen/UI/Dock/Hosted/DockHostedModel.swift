@@ -19,10 +19,10 @@ final class DockHostedModel {
 
     var text: String = ""
     var isFocused: Bool = false
-    var state: BottomBarState = .collapsed {
+    var state: DockState = .collapsed {
         didSet { latch(state) }
     }
-    private(set) var settingsState: BottomBarState?
+    private(set) var settingsState: DockState?
     private(set) var suggestionsKeepSearchLayout: Bool = false
     var searchSuggestions: [SearchSuggestion] = []
     var tabCount: Int = 1
@@ -33,7 +33,7 @@ final class DockHostedModel {
     var caretActive: Bool = true
     var isActive: [DockBody: Bool] = [:]
 
-    private func latch(_ state: BottomBarState) {
+    private func latch(_ state: DockState) {
         switch state {
         case .browserSettings, .siteSettings:
             settingsState = state

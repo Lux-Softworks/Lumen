@@ -1,6 +1,6 @@
 import Foundation
 
-nonisolated enum BottomBarState: Equatable {
+nonisolated enum DockState: Equatable {
     case hidden
     case collapsed
     case launchPeek

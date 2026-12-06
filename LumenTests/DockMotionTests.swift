@@ -4,13 +4,13 @@ import Testing
 struct DockMotionTests {
     nonisolated static let phoneGeometry = DockGeometry(screenWidth: 393, screenHeight: 852, magGlassSize: 19)
 
-    private static func frame(for state: BottomBarState) -> DockFrame {
+    private static func frame(for state: DockState) -> DockFrame {
         DockLayout.frame(for: state, geometry: phoneGeometry, carryingCoverFrom: nil)
     }
 
     private static func transition(
-        _ fromState: BottomBarState,
-        to toState: BottomBarState,
+        _ fromState: DockState,
+        to toState: DockState,
         reduceMotion: Bool = false
     ) -> DockSequence {
         DockTimeline.transition(

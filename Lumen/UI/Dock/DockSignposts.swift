@@ -3,7 +3,7 @@ import os
 enum DockSignposts {
     static let signposter = OSSignposter(subsystem: "app.lumen", category: "Dock")
 
-    static func sequenceStarted(finalState: BottomBarState) {
+    static func sequenceStarted(finalState: DockState) {
         signposter.emitEvent("sequence", "\(String(describing: finalState), privacy: .public)")
     }
 

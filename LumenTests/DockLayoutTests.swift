@@ -4,7 +4,7 @@ import Testing
 struct DockLayoutTests {
     nonisolated static let phoneGeometry = DockGeometry(screenWidth: 393, screenHeight: 852, magGlassSize: 19)
 
-    private func frame(for state: BottomBarState, geometry: DockGeometry = phoneGeometry) -> DockFrame {
+    private func frame(for state: DockState, geometry: DockGeometry = phoneGeometry) -> DockFrame {
         DockLayout.frame(for: state, geometry: geometry, carryingCoverFrom: nil)
     }
 

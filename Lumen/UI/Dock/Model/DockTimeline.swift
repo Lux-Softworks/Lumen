@@ -14,8 +14,8 @@ nonisolated enum DockTimeline {
 
     static func transition(
         from: DockFrame,
-        fromState: BottomBarState,
-        to: BottomBarState,
+        fromState: DockState,
+        to: DockState,
         geometry: DockGeometry,
         reduceMotion: Bool,
         content: DockTrailingContent = .empty
@@ -88,8 +88,8 @@ nonisolated enum DockTimeline {
 
     static func release(
         from: DockFrame,
-        to: BottomBarState,
-        fromState: BottomBarState,
+        to: DockState,
+        fromState: DockState,
         geometry: DockGeometry,
         fingerVelocity: Double = 0,
         reduceMotion: Bool,
@@ -157,11 +157,11 @@ nonisolated enum DockTimeline {
 
     private static func waitsForKeyboard(
         from: DockFrame,
-        fromState: BottomBarState,
+        fromState: DockState,
         target: DockFrame,
-        to: BottomBarState
+        to: DockState
     ) -> Bool {
-        BottomBarState.focusesSearchField(from: fromState, to: to) && from[.dockOffset] == target[.dockOffset]
+        DockState.focusesSearchField(from: fromState, to: to) && from[.dockOffset] == target[.dockOffset]
     }
 
     private static func peekRise(
@@ -231,7 +231,7 @@ nonisolated enum DockTimeline {
         return segment(channel, to: target[channel], curve: remove)
     }
 
-    private static func stateChangeActions(fromState: BottomBarState, to: BottomBarState) -> [DockTimedAction] {
+    private static func stateChangeActions(fromState: DockState, to: DockState) -> [DockTimedAction] {
         var actions: [DockTimedAction] = []
 
         if DockLayout.isExpanded(fromState) != DockLayout.isExpanded(to) {
@@ -246,7 +246,7 @@ nonisolated enum DockTimeline {
             actions.append(DockTimedAction(offset: 0, action: .unfocusField))
         }
 
-        if BottomBarState.focusesSearchField(from: fromState, to: to) {
+        if DockState.focusesSearchField(from: fromState, to: to) {
             actions.append(DockTimedAction(offset: 0, action: .focusField))
         }
 
@@ -257,7 +257,7 @@ nonisolated enum DockTimeline {
         start: DockFrame,
         segments: [DockSegment],
         actions: [DockTimedAction],
-        finalState: BottomBarState,
+        finalState: DockState,
         reduceMotion: Bool
     ) -> DockSequence {
         let finalSegments = reduceMotion

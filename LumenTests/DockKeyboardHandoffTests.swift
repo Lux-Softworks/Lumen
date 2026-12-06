@@ -5,11 +5,11 @@ import Testing
 struct DockKeyboardHandoffTests {
     nonisolated static let phoneGeometry = DockGeometry(screenWidth: 393, screenHeight: 852, magGlassSize: 19)
 
-    private static func frame(for state: BottomBarState) -> DockFrame {
+    private static func frame(for state: DockState) -> DockFrame {
         DockLayout.frame(for: state, geometry: phoneGeometry, carryingCoverFrom: nil)
     }
 
-    private static func transition(_ fromState: BottomBarState, to toState: BottomBarState) -> DockSequence {
+    private static func transition(_ fromState: DockState, to toState: DockState) -> DockSequence {
         DockTimeline.transition(
             from: frame(for: fromState),
             fromState: fromState,

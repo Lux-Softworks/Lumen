@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 struct DockInputs {
-    var state: BottomBarState
+    var state: DockState
     var text: String
     var isLoading: Bool
     var progress: Double

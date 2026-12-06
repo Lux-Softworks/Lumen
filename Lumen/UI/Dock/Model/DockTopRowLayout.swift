@@ -77,7 +77,7 @@ nonisolated enum DockTopRowLayout {
     }
 
     static func fieldLimit(
-        for state: BottomBarState,
+        for state: DockState,
         geometry: DockGeometry,
         content: DockTrailingContent
     ) -> DockFieldLimit {

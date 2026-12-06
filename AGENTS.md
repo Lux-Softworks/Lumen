@@ -28,7 +28,7 @@ Lumen/
   Features/Export/     Markdown vault and JSON export of the library
   Knowledge/           LLM provider, prompts, prompt budgeting, answer scoring
   Services/            tracker blocking, HTTPS upgrade, threat detection
-  UI/                  SwiftUI views: bottom bar, settings, knowledge panel, theme
+  UI/                  views: Dock/ (the UIKit bottom dock, its settings and panels), knowledge panel, theme
 LumenTests/            unit tests (Swift Testing)
 LumenUITests/          UI tests (XCTest)
 Configuration/         signing settings (Signing.xcconfig + a gitignored local override)

@@ -7,7 +7,7 @@ nonisolated enum DockVoiceOverFocus: Equatable, Sendable {
 }
 
 nonisolated enum DockVoiceOver {
-    static func isModal(_ state: BottomBarState) -> Bool {
+    static func isModal(_ state: DockState) -> Bool {
         switch state {
         case .search, .knowledge, .browserSettings, .siteSettings:
             true
@@ -16,7 +16,7 @@ nonisolated enum DockVoiceOver {
         }
     }
 
-    static func focus(from previous: BottomBarState, to next: BottomBarState) -> DockVoiceOverFocus? {
+    static func focus(from previous: DockState, to next: DockState) -> DockVoiceOverFocus? {
         guard next != previous, isModal(previous) || isModal(next) else { return nil }
         switch next {
         case .search:

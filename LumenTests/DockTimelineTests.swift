@@ -4,13 +4,13 @@ import Testing
 struct DockTimelineTests {
     nonisolated static let phoneGeometry = DockGeometry(screenWidth: 393, screenHeight: 852, magGlassSize: 19)
 
-    private static func frame(for state: BottomBarState) -> DockFrame {
+    private static func frame(for state: DockState) -> DockFrame {
         DockLayout.frame(for: state, geometry: phoneGeometry, carryingCoverFrom: nil)
     }
 
     private static func transition(
-        _ fromState: BottomBarState,
-        to toState: BottomBarState,
+        _ fromState: DockState,
+        to toState: DockState,
         reduceMotion: Bool = false
     ) -> DockSequence {
         DockTimeline.transition(
@@ -464,11 +464,11 @@ struct DockTimelineTests {
 struct DockTimelineRetargetTests {
     private static let phoneGeometry = DockGeometry(screenWidth: 393, screenHeight: 852, magGlassSize: 19)
 
-    private static func frame(for state: BottomBarState) -> DockFrame {
+    private static func frame(for state: DockState) -> DockFrame {
         DockLayout.frame(for: state, geometry: phoneGeometry, carryingCoverFrom: nil)
     }
 
-    private static func transition(from frame: DockFrame, _ fromState: BottomBarState, to toState: BottomBarState) -> DockSequence {
+    private static func transition(from frame: DockFrame, _ fromState: DockState, to toState: DockState) -> DockSequence {
         DockTimeline.transition(
             from: frame,
             fromState: fromState,
@@ -478,7 +478,7 @@ struct DockTimelineRetargetTests {
         )
     }
 
-    private static func retarget(_ running: DockSequence, at elapsed: Double, to newState: BottomBarState) -> DockSequence {
+    private static func retarget(_ running: DockSequence, at elapsed: Double, to newState: DockState) -> DockSequence {
         let pruned = running.pruned(before: elapsed)
         let next = transition(from: pruned.frame(at: elapsed), running.finalState, to: newState)
         return pruned.retargeted(at: elapsed, with: next)
