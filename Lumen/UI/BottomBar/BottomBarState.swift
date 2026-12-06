@@ -11,7 +11,7 @@ nonisolated enum BottomBarState: Equatable {
     case submittingSearch
 
     var keepsSearchFieldFocused: Bool {
-        self == .launchPeek || self == .search
+        self == .search
     }
 
     static func focusesSearchField(from oldState: Self, to newState: Self) -> Bool {

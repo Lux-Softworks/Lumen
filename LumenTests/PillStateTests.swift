@@ -43,23 +43,10 @@ struct PillStateTests {
         #expect(PillState.width(progress: 1, closedWidth: 80, openWidth: 60) == 60)
     }
 
-    @Test func pillStaysClosedWhileDockIsDraggedUp() {
-        #expect(PillState.width(progress: 0.6, closedWidth: 80, openWidth: 360, isDockDraggingUp: true) == 80)
-        #expect(PillState.width(progress: 1, closedWidth: 80, openWidth: 360, isDockDraggingUp: true) == 80)
-    }
-
-    @Test func pillOpensOnceDockIsReleased() {
-        #expect(PillState.width(progress: 0.5, closedWidth: 80, openWidth: 360, isDockDraggingUp: false) == 220)
-    }
-
     @Test func edgeContentMovesInWithThePillEdge() {
         #expect(PillState.edgeInset(progress: 0, openWidth: 360) == 140)
         #expect(PillState.edgeInset(progress: 0.5, openWidth: 360) == 70)
         #expect(PillState.edgeInset(progress: 1, openWidth: 360) == 0)
-    }
-
-    @Test func edgeContentStaysAtClosedEdgeWhileDockIsDraggedUp() {
-        #expect(PillState.edgeInset(progress: 0.6, openWidth: 360, isDockDraggingUp: true) == 140)
     }
 
     @Test func edgeContentStaysPutUntilRowIsMeasured() {
@@ -79,20 +66,6 @@ struct PillStateTests {
     @Test func searchTextTravelsWithTheLeadingEdgeHalfway() {
         let offset = PillState.searchTextOffset(progress: 0.5, openWidth: 360, glassLeadingInset: 30, restingInset: 72)
         #expect(offset == 49)
-    }
-
-    @Test func dockCornerSharesItsCentreWithThePillEnds() {
-        #expect(PillState.dockCornerRadius == 40)
-        #expect(PillState.dockCornerRadius - PillState.edgeGap == PillState.height / 2)
-    }
-
-    @Test func endContentSitsCentredInThePillEndCap() {
-        #expect(PillState.endCapInset(contentWidth: 19) == 15.5)
-        #expect(PillState.endCapInset(contentWidth: 44) == 3)
-    }
-
-    @Test func endContentWiderThanThePillGetsNoInset() {
-        #expect(PillState.endCapInset(contentWidth: 60) == 0)
     }
 
     @Test func glassAndSearchRowOverlapSoThePillIsNeverBlank() {

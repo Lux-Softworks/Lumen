@@ -5,13 +5,10 @@ import UIKit
 struct BrowserView: View {
     @StateObject private var tabManager = TabManager(createDefaultTab: false)
 
-    @State private var sheetMotion: Animation = AppTheme.Motion.sheet
     @State private var incognitoActive: Bool = false
 
     @State private var bottomBarState: BottomBarState = .collapsed
-    @State private var bottomBarOpacity: CGFloat = 1
-    @State private var bottomBarSubmitOffset: CGFloat = 0
-    @State private var sheetInstantCollapse: Bool = false
+    @State private var pendingSubmit: PendingSubmit?
 
     @State private var activeTabViewState: TabViewState = .fullScreen
     @State private var shrinkProgress: CGFloat = 0
@@ -23,8 +20,6 @@ struct BrowserView: View {
     @State private var coverFinished = false
     @State private var pageCommitted = false
     @State private var showNavigationCover = false
-    @State private var navigationCoverOpacity: CGFloat = 1
-    @State private var navigationCoverProgress: CGFloat = 0
 
     @State private var topBarOffset: CGFloat = 47
     @State private var scrollDownAccumulator: CGFloat = 0
@@ -34,9 +29,9 @@ struct BrowserView: View {
     @State private var sessionSuggestions: [SearchSuggestion] = []
     @State private var suggestionFetchTask: Task<Void, Never>?
 
-    @FocusState private var isAddressBarFocused: Bool
+    @State private var isAddressBarFocused: Bool = false
+    @State private var addressBarUnfocusRequest = 0
 
-    @Environment(\.palette) private var palette
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -159,9 +154,13 @@ struct BrowserView: View {
         }
     }
 
-    private var currentPageThemeColor: Color? {
+    private var currentPageThemeUIColor: UIColor? {
         guard !incognitoActive else { return nil }
-        return activeTab?.viewModel.themeColor.map { Color(uiColor: $0) }
+        return activeTab?.viewModel.themeColor
+    }
+
+    private var currentPageThemeColor: Color? {
+        currentPageThemeUIColor.map { Color(uiColor: $0) }
     }
 
     var body: some View {
@@ -183,8 +182,6 @@ struct BrowserView: View {
             .modifier(
                 NavigationCoverChangeHandlers(
                     showNavigationCover: $showNavigationCover,
-                    navigationCoverOpacity: $navigationCoverOpacity,
-                    navigationCoverProgress: $navigationCoverProgress,
                     coverFinished: $coverFinished,
                     pageCommitted: $pageCommitted,
                     webViewReady: $webViewReady,
@@ -209,17 +206,12 @@ struct BrowserView: View {
                 webViewReady: $webViewReady,
                 bottomBarState: $bottomBarState
             )
-            .applyBottomBarFocusHandlers(
-                tabManager: tabManager,
-                bottomBarState: $bottomBarState,
-                isAddressBarFocused: $isAddressBarFocused
-            )
             .applyActiveTabChangedHandlers(
                 tabManager: tabManager,
                 activeTabViewState: $activeTabViewState,
                 bottomBarState: $bottomBarState,
                 webViewReady: $webViewReady,
-                isAddressBarFocused: $isAddressBarFocused
+                addressBarUnfocusRequest: $addressBarUnfocusRequest
             )
             .onChange(of: tabManager.activeTabId) { syncIncognitoToActiveTab() }
             .onChange(of: scenePhase) { _, newPhase in
@@ -237,14 +229,6 @@ struct BrowserView: View {
             .onChange(of: urlText) { _, newValue in
                 if newValue.isEmpty {
                     sessionSuggestions = []
-                }
-            }
-            .onChange(of: bottomBarState) { _, newState in
-                let isExpanded =
-                    newState == .launchPeek || newState == .search || newState == .browserSettings
-                    || newState == .siteSettings || newState == .knowledge
-                if isExpanded && sheetInstantCollapse {
-                    sheetInstantCollapse = false
                 }
             }
             .onOpenURL { url in
@@ -266,19 +250,23 @@ struct BrowserView: View {
 
     @ViewBuilder
     private func mainContent(geometry: GeometryProxy) -> some View {
+        let isDockModal = DockVoiceOver.isModal(bottomBarState)
         ZStack(alignment: .top) {
             backgroundLayer(geometry: geometry)
+                .accessibilityHidden(isDockModal)
                 .zIndex(0)
             tabOverlayLayer()
+                .accessibilityHidden(isDockModal)
                 .zIndex(1)
             activeTabLayer(geometry: geometry)
+                .accessibilityHidden(isDockModal)
                 .zIndex(1.5)
             transitionLayer(geometry: geometry)
+                .accessibilityHidden(isDockModal)
                 .zIndex(2)
             knowledgeIndicatorLayer(geometry: geometry)
+                .accessibilityHidden(isDockModal)
                 .zIndex(9)
-            navigationLayer(geometry: geometry)
-                .zIndex(10)
             bottomBarLayer(geometry: geometry)
                 .zIndex(11)
         }
@@ -373,16 +361,7 @@ struct BrowserView: View {
     private func bottomBarLayer(geometry: GeometryProxy) -> some View {
         bottomBar()
             .frame(maxHeight: .infinity, alignment: .bottom)
-            .opacity(bottomBarState == .submittingSearch ? 0 : bottomBarOpacity)
-            .offset(y: bottomBarSubmitOffset)
             .allowsHitTesting(activeTabViewState != .expanding)
-    }
-
-    @ViewBuilder
-    private func navigationLayer(geometry: GeometryProxy) -> some View {
-        if showNavigationCover {
-            navigationCover(geometry: geometry)
-        }
     }
 
     @ViewBuilder
@@ -394,34 +373,9 @@ struct BrowserView: View {
             .allowsHitTesting(false)
     }
 
-    private static let launchRetargetDelay: Duration = .milliseconds(140)
-
     private func beginLaunchSequence() {
-        guard !reduceMotion else {
-            bottomBarState = .search
-            return
-        }
-        sheetMotion = AppTheme.Motion.launchSheet
-        DispatchQueue.main.async {
-            withAnimation(AppTheme.Motion.launchSheet) {
-                bottomBarState = .launchPeek
-            }
-            Task { @MainActor in
-                try? await Task.sleep(for: Self.launchRetargetDelay)
-                finishLaunchSequence()
-            }
-        }
-    }
-
-    private func finishLaunchSequence() {
-        guard bottomBarState == .launchPeek else {
-            sheetMotion = AppTheme.Motion.sheet
-            return
-        }
-        withAnimation(AppTheme.Motion.launchSheet) {
-            bottomBarState = .search
-        } completion: {
-            sheetMotion = AppTheme.Motion.sheet
+        withTransaction(Transaction(animation: nil)) {
+            bottomBarState = reduceMotion ? .search : .launchPeek
         }
     }
 
@@ -629,34 +583,6 @@ struct BrowserView: View {
     }
 
     @ViewBuilder
-    private func navigationCover(geometry: GeometryProxy) -> some View {
-        let startHeight = geometry.size.height * 0.67
-        let targetHeight = geometry.size.height
-        let height = lerp(startHeight, targetHeight, navigationCoverProgress)
-        let cornerRadius: CGFloat = 39
-        let overlayOpacity = lerp(0.35, 0.95, navigationCoverProgress)
-
-        ZStack(alignment: .bottom) {
-            Color.clear
-            ZStack {
-                Rectangle().fill(.regularMaterial)
-                    .environment(\.colorScheme, incognitoActive ? .dark : .light)
-                if incognitoActive {
-                    palette.background.opacity(0.6)
-                }
-                Color.black.opacity(overlayOpacity)
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: height)
-            .cornerRadius(cornerRadius, corners: [.topLeft, .topRight])
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .ignoresSafeArea(edges: .bottom)
-        .opacity(navigationCoverOpacity)
-        .allowsHitTesting(false)
-    }
-
-    @ViewBuilder
     private func tabHeaderContent(tab: Tab, textOpacity: CGFloat = 1) -> some View {
         TabHeaderLabel(
             title: tab.title,
@@ -677,21 +603,85 @@ struct BrowserView: View {
         }
     }
 
-    @ViewBuilder
     private func bottomBar() -> some View {
-        let vm = activeTab?.viewModel
-        let isOverlayVisible = activeTabViewState != .fullScreen && !tabManager.tabs.isEmpty
-        BottomBarView(
-            text: urlBinding,
-            state: $bottomBarState,
-            isFocused: $isAddressBarFocused,
-            isLoading: vm?.isLoading ?? false,
-            progress: vm?.estimatedProgress ?? 0,
+        let viewModel = activeTab?.viewModel
+        
+        return DockRepresentable(
+            inputs: dockInputs(viewModel: viewModel),
+            callbacks: dockCallbacks(viewModel: viewModel)
+        )
+        .environment(\.openKnowledgeSource, handleOpenKnowledgeSource)
+        .ignoresSafeArea()
+    }
+
+    private func dockInputs(viewModel: BrowserViewModel?) -> DockInputs {
+        DockInputs(
+            state: bottomBarState,
+            text: urlBinding.wrappedValue,
+            isLoading: viewModel?.isLoading ?? false,
+            progress: viewModel?.estimatedProgress ?? 0,
             searchSuggestions: sessionSuggestions,
-            themeColor: vm?.themeColor,
-            currentURL: vm?.currentURL,
+            currentURL: viewModel?.currentURL,
             tabCount: tabManager.tabs.count,
-            isTabOverlayVisible: isOverlayVisible,
+            isTabOverlayVisible: activeTabViewState != .fullScreen && !tabManager.tabs.isEmpty,
+            canGoBack: viewModel?.canGoBack ?? false,
+            canGoForward: viewModel?.canGoForward ?? false,
+            isIncognitoActive: incognitoActive,
+            surfaceOpacity: bottomBarState == .search
+                ? 1
+                : Double(max(0, min(1, 1 - shrinkProgress))),
+            isNavigationCoverVisible: showNavigationCover,
+            ambientTint: currentPageThemeUIColor,
+            unfocusRequest: addressBarUnfocusRequest,
+            settings: dockSettingsInputs(viewModel: viewModel)
+        )
+    }
+
+    private func dockSettingsInputs(viewModel: BrowserViewModel?) -> DockSettingsInputs {
+        DockSettingsInputs(
+            trackerCount: viewModel?.blockedTrackersCount ?? 0,
+            initialZoom: viewModel?.currentZoomPercent ?? 100,
+            initialDesktopMode: viewModel?.isDesktopMode ?? false,
+            onFindOnPage: {
+                viewModel?.activateFindOnPage()
+            },
+            onShare: {
+                guard let url = viewModel?.currentURL else { return }
+                presentShareSheet(for: url)
+            },
+            onZoomChanged: { percent in
+                viewModel?.applyZoom(percent)
+            },
+            onRequestDesktopSite: { isDesktop in
+                viewModel?.setDesktopMode(isDesktop)
+            },
+            onReloadPage: {
+                viewModel?.reload()
+            },
+            onNavigate: { url in
+                viewModel?.navigate(to: url)
+                bottomBarState = .collapsed
+            }
+        )
+    }
+
+    private func dockCallbacks(viewModel: BrowserViewModel?) -> DockCallbacks {
+        DockCallbacks(
+            onRequestState: { state in
+                withTransaction(Transaction(animation: nil)) {
+                    bottomBarState = state
+                }
+            },
+            onTextChange: { text in
+                urlBinding.wrappedValue = text
+            },
+            onFocusChange: { isFocused in
+                isAddressBarFocused = isFocused
+            },
+            onSubmitSwap: handleSubmitSwap,
+            onHaptic: { haptic in
+                Haptics.fire(Self.hapticsEvent(for: haptic))
+            },
             onTabsPressed: handleTabsPressed,
             onTabsLongPress: {
                 guard activeTabViewState == .fullScreen else { return }
@@ -702,64 +692,38 @@ struct BrowserView: View {
             onHistoryTap: { url in handleHistoryTap(url: url) },
             onSearchPressedInTabOverlay: handleSearchFromCarousel,
             onCopyUrl: handleCopyUrl,
-            onReload: {
-                vm?.reload()
-            },
-            onBack: { vm?.goBack() },
-            onForward: { vm?.goForward() },
-            canGoBack: vm?.canGoBack ?? false,
-            canGoForward: vm?.canGoForward ?? false,
+            onReload: { viewModel?.reload() },
+            onBack: { viewModel?.goBack() },
+            onForward: { viewModel?.goForward() },
             onSuggestionTap: { suggestion in
                 handleSubmit(queryOverride: suggestion, recordHistory: false)
             },
-            trackerCount: vm?.blockedTrackersCount ?? 0,
-            initialZoom: vm?.currentZoomPercent ?? 100,
-            initialDesktopMode: vm?.isDesktopMode ?? false,
-            onFindOnPage: {
-                vm?.activateFindOnPage()
-            },
-            onShare: {
-                guard let url = vm?.currentURL else { return }
-                let vc = UIActivityViewController(activityItems: [url], applicationActivities: nil)
-                if let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-                    let root = scene.keyWindow?.rootViewController {
-                    root.present(vc, animated: true)
-                }
-            },
-            onZoomChanged: { percent in
-                vm?.applyZoom(percent)
-            },
-            onRequestDesktopSite: { on in
-                vm?.setDesktopMode(on)
-            },
-            onReloadPage: {
-                vm?.reload()
-            },
-            onNavigate: { url in
-                vm?.navigate(to: url)
-                bottomBarState = .collapsed
-            },
             onNewIncognitoTab: handleNewIncognitoTab,
-            isIncognitoActive: incognitoActive,
-            backdropOpacity: bottomBarState == .search
-                ? 1
-                : max(0, min(1, 1 - shrinkProgress)),
-            sheetInstantCollapse: sheetInstantCollapse,
-            sheetMotion: sheetMotion,
-            onTabsEmpty: {
-                DispatchQueue.main.async {
-                    withAnimation(reduceMotion ? nil : AppTheme.Motion.sheet) {
-                        bottomBarState = .search
-                    }
-                }
+            onEditingSuggestionChange: { isEditing in
+                editingSuggestion = isEditing
             },
-            editingSuggestion: $editingSuggestion,
             onUserTyped: { typed in
                 fetchSessionSuggestions(for: typed)
-            },
-            ambientTint: currentPageThemeColor
+            }
         )
-        .environment(\.openKnowledgeSource, handleOpenKnowledgeSource)
+    }
+
+    private static func hapticsEvent(for haptic: DockHaptic) -> HapticsEvent {
+        switch haptic {
+        case .snap: return .snap
+        case .soft: return .soft
+        case .tap: return .tap
+        case .rigid: return .rigid
+        }
+    }
+
+    private func presentShareSheet(for url: URL) {
+        let activityController = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        
+        if let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+            let rootController = scene.keyWindow?.rootViewController {
+            rootController.present(activityController, animated: true)
+        }
     }
 
     private func handleOpenKnowledgeSource(_ url: URL) {
@@ -901,7 +865,7 @@ struct BrowserView: View {
         let hasValidPage =
             !tabsEmpty && (currentURLString != nil) && (currentURLString != "about:blank")
 
-        isAddressBarFocused = false
+        addressBarUnfocusRequest += 1
         urlText = query
 
         if recordHistory {
@@ -916,57 +880,41 @@ struct BrowserView: View {
         }
 
         beginNavigation()
+        bottomBarState = .submittingSearch
+        webViewReady = false
+        pendingSubmit = PendingSubmit(query: query, tabsEmpty: tabsEmpty, hasValidPage: hasValidPage)
+    }
 
-        DispatchQueue.main.async {
-            self.updateState {
-                withAnimation(self.reduceMotion ? nil : .smooth(duration: 0.3)) {
-                    self.bottomBarState = .submittingSearch
-                    self.bottomBarOpacity = 0
-                    self.webViewReady = false
-                }
-            }
+    private func handleSubmitSwap() {
+        withTransaction(Transaction(animation: nil)) {
+            bottomBarState = .collapsed
         }
+        
+        guard let submit = pendingSubmit else { return }
+        pendingSubmit = nil
 
         Task { @MainActor in
-            try? await Task.sleep(for: .seconds(0.3))
+            let replacesTab = submit.tabsEmpty || submit.hasValidPage
 
-            if tabsEmpty || hasValidPage, let oldTab = activeTab {
+            if replacesTab, let oldTab = activeTab {
                 let image = await oldTab.viewModel.captureSnapshot()
                 if let image { oldTab.snapshot = image }
             }
 
-            if tabsEmpty || hasValidPage {
+            if replacesTab {
                 tabManager.newTab(incognito: incognitoActive)
             }
 
-            activeTab?.viewModel.urlString = query
+            activeTab?.viewModel.urlString = submit.query
             activeTabViewState = .fullScreen
             shrinkProgress = 0
             let tabToLoad = activeTab
 
-            withTransaction(Transaction(animation: nil)) {
-                self.sheetInstantCollapse = true
-                self.bottomBarState = .collapsed
-                self.bottomBarSubmitOffset = 80
-            }
-
-            DispatchQueue.main.async {
-                withAnimation(self.reduceMotion ? nil : .spring(duration: 0.45, bounce: 0)) {
-                    self.bottomBarOpacity = 1
-                    self.bottomBarSubmitOffset = 0
-                }
-            }
-
-            if tabsEmpty {
+            if submit.tabsEmpty {
                 coverFinished = true
             }
 
-            Task { @MainActor in
-                try? await Task.sleep(for: .seconds(0.5))
-                self.sheetInstantCollapse = false
-            }
-
-            await tabToLoad?.viewModel.processUserInput(query)
+            await tabToLoad?.viewModel.processUserInput(submit.query)
         }
     }
 
@@ -1008,27 +956,14 @@ struct BrowserView: View {
     }
 
     private func beginNavigation() {
-        updateState {
-            coverFinished = false
-            pageCommitted = false
-            webViewReady = false
-        }
-
+        coverFinished = false
+        pageCommitted = false
+        webViewReady = false
         triggerNavigationCover()
     }
 
     private func triggerNavigationCover() {
-        updateState {
-            showNavigationCover = true
-            navigationCoverProgress = 0
-            navigationCoverOpacity = 1
-        }
-
-        updateState {
-            withAnimation(self.reduceMotion ? nil : .timingCurve(0.32, 0.72, 0, 1, duration: 0.30)) {
-                self.navigationCoverProgress = 1.0
-            }
-        }
+        showNavigationCover = true
     }
 
     private func fadeInWebView() {
@@ -1041,10 +976,14 @@ struct BrowserView: View {
 
 }
 
+private struct PendingSubmit {
+    let query: String
+    let tabsEmpty: Bool
+    let hasValidPage: Bool
+}
+
 private struct NavigationCoverChangeHandlers: ViewModifier {
     @Binding var showNavigationCover: Bool
-    @Binding var navigationCoverOpacity: CGFloat
-    @Binding var navigationCoverProgress: CGFloat
     @Binding var coverFinished: Bool
     @Binding var pageCommitted: Bool
     @Binding var webViewReady: Bool
@@ -1053,20 +992,10 @@ private struct NavigationCoverChangeHandlers: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onChange(of: navigationCoverOpacity) { _, newValue in
-                if newValue <= 0.01 && showNavigationCover {
-                    showNavigationCover = false
-                    navigationCoverOpacity = 1
-                    navigationCoverProgress = 0
-                    coverFinished = true
-                }
-            }
             .onChange(of: webViewReady) { _, ready in
-                if ready && showNavigationCover && navigationCoverOpacity > 0.9 {
-                    withTransaction(Transaction(animation: nil)) {
-                        navigationCoverOpacity = 0
-                    }
-                }
+                guard ready && showNavigationCover else { return }
+                showNavigationCover = false
+                coverFinished = true
             }
     }
 }
@@ -1144,27 +1073,12 @@ private struct TabManagerHandlers: ViewModifier {
     }
 }
 
-private struct BottomBarFocusHandlers: ViewModifier {
-    let tabManager: TabManager
-    @Binding var bottomBarState: BottomBarState
-    var isAddressBarFocused: FocusState<Bool>.Binding
-
-    func body(content: Content) -> some View {
-        content
-            .onChange(of: bottomBarState) { oldState, newState in
-                if BottomBarState.focusesSearchField(from: oldState, to: newState), BottomBarView.autoFocusesSearch {
-                    isAddressBarFocused.wrappedValue = true
-                }
-            }
-    }
-}
-
 private struct ActiveTabChangedHandlers: ViewModifier {
     let tabManager: TabManager
     @Binding var activeTabViewState: TabViewState
     @Binding var bottomBarState: BottomBarState
     @Binding var webViewReady: Bool
-    var isAddressBarFocused: FocusState<Bool>.Binding
+    @Binding var addressBarUnfocusRequest: Int
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
@@ -1172,7 +1086,7 @@ private struct ActiveTabChangedHandlers: ViewModifier {
             .onChange(of: tabManager.activeTabId) { _, newId in
                 if !tabManager.tabs.isEmpty {
                     DispatchQueue.main.async {
-                        isAddressBarFocused.wrappedValue = false
+                        addressBarUnfocusRequest += 1
                     }
                 }
 
@@ -1225,25 +1139,12 @@ extension View {
             ))
     }
 
-    fileprivate func applyBottomBarFocusHandlers(
-        tabManager: TabManager,
-        bottomBarState: Binding<BottomBarState>,
-        isAddressBarFocused: FocusState<Bool>.Binding
-    ) -> some View {
-        modifier(
-            BottomBarFocusHandlers(
-                tabManager: tabManager,
-                bottomBarState: bottomBarState,
-                isAddressBarFocused: isAddressBarFocused
-            ))
-    }
-
     fileprivate func applyActiveTabChangedHandlers(
         tabManager: TabManager,
         activeTabViewState: Binding<TabViewState>,
         bottomBarState: Binding<BottomBarState>,
         webViewReady: Binding<Bool>,
-        isAddressBarFocused: FocusState<Bool>.Binding
+        addressBarUnfocusRequest: Binding<Int>
     ) -> some View {
         modifier(
             ActiveTabChangedHandlers(
@@ -1251,7 +1152,7 @@ extension View {
                 activeTabViewState: activeTabViewState,
                 bottomBarState: bottomBarState,
                 webViewReady: webViewReady,
-                isAddressBarFocused: isAddressBarFocused
+                addressBarUnfocusRequest: addressBarUnfocusRequest
             ))
     }
 }

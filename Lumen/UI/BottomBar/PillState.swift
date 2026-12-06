@@ -7,8 +7,6 @@ nonisolated enum PillState: Equatable {
     static let closedWidth: CGFloat = 80
     static let height: CGFloat = 50
     static let edgeGap: CGFloat = 15
-    static var dockCornerRadius: CGFloat { edgeGap + height / 2 }
-    static let handoffProgress: CGFloat = 0.25
     static let glassFadedOutProgress: CGFloat = 0.3
     static let searchRowStartProgress: CGFloat = 0.2
     static let searchRowSettledProgress: CGFloat = 0.75
@@ -29,24 +27,13 @@ nonisolated enum PillState: Equatable {
         }
     }
 
-    static func width(
-        progress: CGFloat,
-        closedWidth: CGFloat,
-        openWidth: CGFloat,
-        isDockDraggingUp: Bool = false
-    ) -> CGFloat {
+    static func width(progress: CGFloat, closedWidth: CGFloat, openWidth: CGFloat) -> CGFloat {
         guard openWidth > closedWidth else { return max(0, openWidth) }
-        guard !isDockDraggingUp else { return closedWidth }
         return closedWidth + (openWidth - closedWidth) * clamped(progress)
     }
 
-    static func edgeInset(progress: CGFloat, openWidth: CGFloat, isDockDraggingUp: Bool = false) -> CGFloat {
-        let pillWidth = width(
-            progress: progress,
-            closedWidth: closedWidth,
-            openWidth: openWidth,
-            isDockDraggingUp: isDockDraggingUp
-        )
+    static func edgeInset(progress: CGFloat, openWidth: CGFloat) -> CGFloat {
+        let pillWidth = width(progress: progress, closedWidth: closedWidth, openWidth: openWidth)
         return (max(0, openWidth) - pillWidth) / 2
     }
 
@@ -54,17 +41,11 @@ nonisolated enum PillState: Equatable {
         progress: CGFloat,
         openWidth: CGFloat,
         glassLeadingInset: CGFloat,
-        restingInset: CGFloat,
-        isDockDraggingUp: Bool = false
+        restingInset: CGFloat
     ) -> CGFloat {
         guard openWidth > closedWidth else { return 0 }
-        let travel = isDockDraggingUp ? 0 : clamped(progress)
-        let inset = edgeInset(progress: progress, openWidth: openWidth, isDockDraggingUp: isDockDraggingUp)
-        return inset + (glassLeadingInset - restingInset) * (1 - travel)
-    }
-
-    static func endCapInset(contentWidth: CGFloat) -> CGFloat {
-        max(0, (height - contentWidth) / 2)
+        let inset = edgeInset(progress: progress, openWidth: openWidth)
+        return inset + (glassLeadingInset - restingInset) * (1 - clamped(progress))
     }
 
     static func rampOpacity(progress: CGFloat, from start: CGFloat, to end: CGFloat) -> Double {
