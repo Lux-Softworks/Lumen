@@ -11,6 +11,7 @@ struct HomeHeroView: View {
     @State private var isBreathing: Bool = false
     @State private var isTranslating: Bool = false
     @State private var hasAppeared: Bool = false
+    @ObservedObject private var intro = LaunchIntro.shared
 
     var body: some View {
         VStack(spacing: 24) {
@@ -26,7 +27,7 @@ struct HomeHeroView: View {
                 : .easeInOut(duration: 4.5).repeatForever(autoreverses: true),
             value: isTranslating
         )
-        .opacity(hasAppeared ? 1 : 0)
+        .opacity(hasAppeared || !intro.isFinished ? 1 : 0)
         .animation(
             reduceMotion ? .none : .easeOut(duration: 0.5).delay(0.25),
             value: hasAppeared
@@ -45,24 +46,20 @@ struct HomeHeroView: View {
     }
 
     private var sparkleIcon: some View {
-        Image(systemName: "sparkle")
-            .font(.system(size: sparkleSize, weight: .regular))
-            .foregroundStyle(
-                LinearGradient(
-                    colors: [palette.accent, palette.secondaryAccent],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-            )
-            .shadow(color: palette.accent.opacity(0.4), radius: 24)
-            .opacity(isBreathing ? 1.0 : 0.7)
-            .animation(
-                reduceMotion
-                    ? nil
-                    : .easeInOut(duration: 3.5).repeatForever(autoreverses: true),
-                value: isBreathing
-            )
-            .frame(maxWidth: .infinity, alignment: .center)
+        HomeStar(
+            pointSize: sparkleSize,
+            topColor: palette.accent,
+            bottomColor: palette.secondaryAccent,
+            reduceMotion: reduceMotion
+        )
+        .opacity(isBreathing ? 1.0 : 0.7)
+        .animation(
+            reduceMotion
+                ? nil
+                : .easeInOut(duration: 3.5).repeatForever(autoreverses: true),
+            value: isBreathing
+        )
+        .frame(maxWidth: .infinity, alignment: .center)
     }
 
     private var tagline: some View {
@@ -71,6 +68,8 @@ struct HomeHeroView: View {
             .foregroundStyle(palette.text.opacity(0.6))
             .multilineTextAlignment(.center)
             .dynamicTypeSize(.xSmall ... .accessibility3)
+            .opacity(intro.phase.showsTagline ? 1 : 0)
+            .animation(.easeOut(duration: LaunchIntro.taglineFadeSeconds), value: intro.phase)
             .transition(.opacity.animation(.easeOut(duration: 0.35)))
             .id(currentTagline)
             .frame(maxWidth: .infinity, alignment: .center)
