@@ -190,8 +190,11 @@ nonisolated enum DockTimeline {
         case .sheetVisibleHeight:
             return [segment(channel, at: sheetStart, to: value, curve: sheetCurve)]
         case .gearAlpha, .folderAlpha:
-            guard value != 0 else { return [segment(channel, to: 0, curve: .iconFadeOut)] }
-            return [segment(channel, at: iconFadeDelay, to: value, curve: .iconFade)]
+            let fade = value == 0
+                ? segment(channel, to: 0, curve: .iconFadeOut)
+                : segment(channel, at: iconFadeDelay, to: value, curve: .iconFade)
+            guard from[channel] != 0 else { return [fade] }
+            return [segment(channel, to: from[channel], curve: .instant), fade]
         case .settingsAlpha:
             return [panelSegment(channel, from: from, target: target, insert: .settingsInsert, remove: .settingsRemove)]
         case .knowledgeAlpha:

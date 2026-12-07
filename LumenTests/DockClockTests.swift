@@ -4,7 +4,7 @@ import Testing
 private final class FakeDockScheduler: DockScheduler {
     var now: Double = 0
     private(set) var scheduledTimes: [Double] = []
-    private(set) var cancelAllCount = 0
+    var pendingCount: Int { pending.count }
     private var pending: [(time: Double, work: @MainActor () -> Void)] = []
     private var everScheduled: [@MainActor () -> Void] = []
 
@@ -15,7 +15,6 @@ private final class FakeDockScheduler: DockScheduler {
     }
 
     func cancelAll() {
-        cancelAllCount += 1
         pending.removeAll()
     }
 
@@ -130,7 +129,7 @@ struct DockClockTests {
         clock.run([DockTimedAction(offset: 0.5, action: .focusField)], origin: 0) { _ in }
         clock.cancel()
 
-        #expect(scheduler.cancelAllCount == 2)
+        #expect(scheduler.pendingCount == 0)
     }
 
     @Test func aNewRunAsksTheSchedulerToDropArmedWork() {
@@ -140,7 +139,7 @@ struct DockClockTests {
         clock.run([DockTimedAction(offset: 0.5, action: .focusField)], origin: 0) { _ in }
         clock.run([], origin: 0) { _ in }
 
-        #expect(scheduler.cancelAllCount == 2)
+        #expect(scheduler.pendingCount == 0)
     }
 
     @Test func cancelFromAnActionStopsTheRestOfItsZeroOffsetGroup() {
@@ -160,6 +159,23 @@ struct DockClockTests {
         }
 
         #expect(performed == [.focusField])
+    }
+
+    @Test func cancelFromAZeroOffsetActionLeavesNothingArmed() {
+        let scheduler = FakeDockScheduler()
+        let clock = DockClock(scheduler: scheduler)
+
+        clock.run(
+            [
+                DockTimedAction(offset: 0, action: .focusField),
+                DockTimedAction(offset: 0.4, action: .submitSwap)
+            ],
+            origin: 0
+        ) { _ in
+            clock.cancel()
+        }
+
+        #expect(scheduler.pendingCount == 0)
     }
 
     @Test func cancelFromAnActionStopsTheRestOfItsScheduledGroup() {

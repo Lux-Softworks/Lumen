@@ -467,9 +467,9 @@ extension DockViewController {
     private func restAfterSizeChange() {
         reclaimSheetFromKeyboard()
         let leftovers = DockInterruption.sizeChange.deliverableActions(from: unfiredActions)
+        let settledState = pan == nil ? dockState : inputs?.state ?? dockState
         cancelPan()
-        let state = deferredState ?? dockState
-        rest(at: state, focusesField: false)
+        rest(at: deferredState ?? settledState, focusesField: false)
         for action in leftovers {
             performAction(action, forcesAsync: true)
         }
@@ -478,9 +478,7 @@ extension DockViewController {
 
 extension DockViewController {
     private func handleStateChange(to newState: DockState) {
-        if newState != dockState {
-            cancelPan()
-        }
+        guard pan == nil || newState == dockState else { return }
         transition(to: newState)
         pendingRelease = nil
     }
@@ -1151,15 +1149,12 @@ extension DockViewController {
         guard let session = pan, let geometry else { return }
         pan = nil
         let expands = DockPan.shouldExpand(translation: translation, velocity: velocity, isExpanded: session.isExpanded)
-        let target: DockState
-        if session.isExpanded {
-            target = expands ? session.startState : .collapsed
-        } else {
-            target = expands ? .search : session.startState
-        }
-        if !session.isExpanded && target == .search {
+        let target = DockPan.releaseTarget(startState: session.startState, expands: expands, appState: inputs?.state)
+
+        if !session.isExpanded && expands {
             callbackRelay.callbacks.onTextChange("")
         }
+        
         guard target == session.startState || inputs?.state == target else {
             pendingRelease = DockPendingRelease(target: target, startState: session.startState, fingerVelocity: velocity)
             performAction(.requestState(target), forcesAsync: false)

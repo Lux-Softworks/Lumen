@@ -523,6 +523,23 @@ struct DockTimelineRetargetTests {
         #expect(largestChannelDifference(retargeted.frame(at: retargeted.duration), Self.frame(for: .collapsed)) < 1e-9)
     }
 
+    @Test func gearReturningJustAfterItStartsFadingOutNeverDipsBelowWhereItWas() {
+        let running = Self.transition(from: Self.frame(for: .browserSettings), .browserSettings, to: .collapsed)
+        let retargeted = Self.retarget(running, at: 0.02, to: .browserSettings)
+        let gearAtSwitch = running.frame(at: 0.02)[.gearAlpha]
+        #expect(gearAtSwitch > 0.5)
+        #expect(retargeted.frame(at: 0.10)[.gearAlpha] >= gearAtSwitch - 1e-9)
+        #expect(abs(retargeted.frame(at: retargeted.duration)[.gearAlpha] - 1) < 1e-9)
+    }
+
+    @Test func gearLeavingMidFadeInNeverDropsBelowZero() {
+        let running = Self.transition(from: Self.frame(for: .collapsed), .collapsed, to: .browserSettings)
+        let retargeted = Self.retarget(running, at: 0.2, to: .collapsed)
+        #expect(running.frame(at: 0.2)[.gearAlpha] > 0)
+        #expect(retargeted.frame(at: 0.30)[.gearAlpha] >= 0)
+        #expect(retargeted.frame(at: retargeted.duration)[.gearAlpha] == 0)
+    }
+
     @Test func folderIsContinuousAtTheSwitchWhenKnowledgeIsRetargetedToCollapsed() {
         let running = Self.transition(from: Self.frame(for: .search), .search, to: .knowledge)
         let retargeted = Self.retarget(running, at: 0.3, to: .collapsed)

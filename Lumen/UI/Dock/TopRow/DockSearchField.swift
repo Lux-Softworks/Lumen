@@ -26,6 +26,7 @@ final class DockSearchField: UIView, DockFocusableField, UITextFieldDelegate, UI
         }
     }
 
+    private let textClip = UIView()
     private let textField = UITextField()
     private let completionLabel = UILabel()
     private let textEdgeFade = CAGradientLayer()
@@ -33,7 +34,8 @@ final class DockSearchField: UIView, DockFocusableField, UITextFieldDelegate, UI
     private var state: DockState = .collapsed
     private var text = ""
     private var displayedText = ""
-    private var completion = ""
+    private var completionCache = DockCompletionCache()
+    private var completion: String { completionCache.completion }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -42,8 +44,10 @@ final class DockSearchField: UIView, DockFocusableField, UITextFieldDelegate, UI
         configureTextField()
         configureTextEdgeFade()
         configureTap()
-        addSubview(completionLabel)
-        addSubview(textField)
+        textClip.backgroundColor = .clear
+        textClip.addSubview(completionLabel)
+        textClip.addSubview(textField)
+        addSubview(textClip)
         render()
     }
 
@@ -56,7 +60,8 @@ final class DockSearchField: UIView, DockFocusableField, UITextFieldDelegate, UI
         super.layoutSubviews()
         let editingInset = textField.isEditing ? editingTrailingInset : 0
         let fieldWidth = max(bounds.width + CGFloat(DockTopRowLayout.fieldFadeWidth) - editingInset, 0)
-        textField.frame = CGRect(x: 0, y: 0, width: fieldWidth, height: bounds.height)
+        textClip.frame = CGRect(x: 0, y: 0, width: fieldWidth, height: bounds.height)
+        textField.frame = textClip.bounds
         completionLabel.frame = textField.textRect(forBounds: textField.bounds)
         layoutTextEdgeFade(isNarrowerThanMask: editingInset > 0)
     }
@@ -135,7 +140,7 @@ final class DockSearchField: UIView, DockFocusableField, UITextFieldDelegate, UI
     private func configureCompletionLabel() {
         completionLabel.font = Self.font
         completionLabel.numberOfLines = 1
-        completionLabel.lineBreakMode = .byTruncatingTail
+        completionLabel.lineBreakMode = .byClipping
         completionLabel.isUserInteractionEnabled = false
         completionLabel.isAccessibilityElement = false
         completionLabel.isHidden = true
@@ -152,13 +157,13 @@ final class DockSearchField: UIView, DockFocusableField, UITextFieldDelegate, UI
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
         guard isNarrowerThanMask else {
-            textField.layer.mask = nil
+            textClip.layer.mask = nil
             return
         }
-        let fadeStart = DockTopRowLayout.textEdgeFadeStart(width: Double(textField.bounds.width))
-        textEdgeFade.frame = textField.bounds
+        let fadeStart = DockTopRowLayout.textEdgeFadeStart(width: Double(textClip.bounds.width))
+        textEdgeFade.frame = textClip.bounds
         textEdgeFade.locations = [0, NSNumber(value: fadeStart), 1]
-        textField.layer.mask = textEdgeFade
+        textClip.layer.mask = textEdgeFade
     }
 
     private func configureTap() {
@@ -187,15 +192,17 @@ final class DockSearchField: UIView, DockFocusableField, UITextFieldDelegate, UI
     }
 
     private func refreshCompletion() {
-        let next = DockFieldText.completion(
-            typed: text,
-            state: state,
-            isFocused: textField.isFirstResponder,
-            searchQueries: SearchHistoryStore.shared.entries.lazy.map(\.query),
-            historyURLs: HistoryStore.shared.entries.lazy.map(\.url)
-        )
-        guard next != completion else { return }
-        completion = next
+        let query = DockCompletionQuery(typed: text, state: state, isFocused: textField.isFirstResponder)
+        let changed = completionCache.refresh(for: query) {
+            DockFieldText.completion(
+                typed: query.typed,
+                state: query.state,
+                isFocused: query.isFocused,
+                searchQueries: SearchHistoryStore.shared.entries.lazy.map(\.query),
+                historyURLs: HistoryStore.shared.entries.lazy.map(\.url)
+            )
+        }
+        guard changed else { return }
         renderCompletion()
     }
 

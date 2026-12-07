@@ -164,3 +164,33 @@ struct DockPanTests {
         #expect(abs(loweredCorner - 31.85070) < 0.0001)
     }
 }
+
+struct DockPanReleaseTargetTests {
+    @Test func collapsedDragPastTheThresholdOpensSearch() {
+        #expect(DockPan.releaseTarget(startState: .collapsed, expands: true, appState: .collapsed) == .search)
+    }
+
+    @Test func collapsedDragLetGoEarlyReturnsToCollapsed() {
+        #expect(DockPan.releaseTarget(startState: .collapsed, expands: false, appState: .collapsed) == .collapsed)
+    }
+
+    @Test func expandedDragPastTheThresholdCollapses() {
+        #expect(DockPan.releaseTarget(startState: .knowledge, expands: false, appState: .knowledge) == .collapsed)
+    }
+
+    @Test func expandedDragLetGoEarlyStaysInItsState() {
+        #expect(DockPan.releaseTarget(startState: .knowledge, expands: true, appState: .knowledge) == .knowledge)
+    }
+
+    @Test func letGoBackAtTheStartSettlesWhereThePageLoadMovedTheDock() {
+        #expect(DockPan.releaseTarget(startState: .hidden, expands: false, appState: .collapsed) == .collapsed)
+    }
+
+    @Test func dragThatOpensSearchWinsOverAPageLoadMidDrag() {
+        #expect(DockPan.releaseTarget(startState: .hidden, expands: true, appState: .collapsed) == .search)
+    }
+
+    @Test func letGoBackAtTheStartWithNoAppStateReturnsToTheStart() {
+        #expect(DockPan.releaseTarget(startState: .hidden, expands: false, appState: nil) == .hidden)
+    }
+}

@@ -23,6 +23,7 @@ final class DockClock {
         let runGeneration = generation
         let groups = Dictionary(grouping: actions, by: \.offset)
         for offset in groups.keys.sorted() {
+            guard generation == runGeneration else { return }
             let groupActions = groups[offset, default: []].map(\.action)
             if offset == 0 {
                 performGroup(groupActions, generation: runGeneration, perform: perform)

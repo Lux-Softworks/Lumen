@@ -53,6 +53,14 @@ nonisolated enum DockPan {
         return DockLayout.raisedCornerRadius * fraction
     }
 
+    static func releaseTarget(startState: DockState, expands: Bool, appState: DockState?) -> DockState {
+        let fingerTarget: DockState = DockLayout.isExpanded(startState)
+            ? (expands ? startState : .collapsed)
+            : (expands ? .search : startState)
+        guard fingerTarget == startState, let appState else { return fingerTarget }
+        return appState
+    }
+
     static func dismissesKeyboard(translation: Double) -> Bool {
         abs(translation) > minimumDistance
     }
