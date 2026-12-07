@@ -218,7 +218,11 @@ final class DockSearchField: UIView, DockFocusableField, UITextFieldDelegate, UI
 
     private func renderCompletion() {
         guard !completion.isEmpty else {
-            fadeOutCompletion()
+            if text.isEmpty {
+                removeCompletion()
+            } else {
+                fadeOutCompletion()
+            }
             return
         }
         let wasHidden = completionLabel.isHidden
@@ -273,6 +277,11 @@ final class DockSearchField: UIView, DockFocusableField, UITextFieldDelegate, UI
             guard finished, let self, self.completion.isEmpty else { return }
             self.hideCompletion()
         }
+    }
+
+    private func removeCompletion() {
+        completionLabel.layer.removeAllAnimations()
+        hideCompletion()
     }
 
     private func hideCompletion() {

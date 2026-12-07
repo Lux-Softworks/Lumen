@@ -42,6 +42,7 @@ nonisolated struct DockAppearance: Equatable, Sendable {
         )
         let magGlassRamp = PillState.rampOpacity(progress: pillWidthProgress, from: PillState.glassFadedOutProgress, to: 0)
         let controlsRamp = PillState.rampOpacity(progress: pillProgress, from: controlsFadeStart, to: 0)
+        let stripReveal = 1 - DockScrollHide(visibleHeight: frame[.sheetVisibleHeight]).amount
         let encroachment = DockTopRowLayout.fadeEncroachment(
             frame: frame,
             geometry: geometry,
@@ -59,14 +60,14 @@ nonisolated struct DockAppearance: Equatable, Sendable {
                 closedWidth: PillState.closedWidth,
                 openWidth: rowWidth
             )),
-            .pillMaskAlpha: dockAlpha,
+            .pillMaskAlpha: stripReveal * dockAlpha,
             .leadingRiderX: Double(edgeInset),
             .trailingRiderX: -Double(edgeInset),
             .searchTextX: Double(searchTextX),
             .searchTextEncroachment: encroachment,
             .searchRowAlpha: searchRowRamp * dockAlpha,
-            .magGlassAlpha: magGlassRamp * frame[.magGlassOpacity] * dockAlpha,
-            .collapsedControlsAlpha: controlsRamp * dockAlpha,
+            .magGlassAlpha: magGlassRamp * frame[.magGlassOpacity] * stripReveal * dockAlpha,
+            .collapsedControlsAlpha: controlsRamp * stripReveal * dockAlpha,
             .leadingSlotWidth: frame[.leadingSlotWidth],
             .leadingSlotPadding: frame[.leadingSlotPadding],
             .leadingContentInset: frame[.leadingContentInset],

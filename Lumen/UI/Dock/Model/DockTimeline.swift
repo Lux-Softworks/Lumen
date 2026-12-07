@@ -4,7 +4,6 @@ nonisolated enum DockTimeline {
     static let submitSwapOffset: Double = 0.30
     static let submitDropDistance: Double = 80
     static let iconFadeDelay: Double = 0.12
-    static let panelInsertDelay: Double = 0.15
     static let keyboardWaitLimit: Double = 0.25
 
     private static let submitCoverStartDarkness: Double = 0.35
@@ -25,6 +24,9 @@ nonisolated enum DockTimeline {
         let sheetCurve = geometry.sheetCurve
         let holdsForKeyboard = waitsForKeyboard(from: from, fromState: fromState, target: target, to: to)
         let sheetStart = holdsForKeyboard ? keyboardWaitLimit : 0
+        let riseCurve = opensPanel(from: from, target: target, to: to)
+            ? sheetCurve.stretched(toSettleIn: keyboardWaitLimit + sheetCurve.settleDuration)
+            : sheetCurve
         let peekSegments = peekRise(
             from: from,
             waitsForKeyboard: holdsForKeyboard,
@@ -32,10 +34,19 @@ nonisolated enum DockTimeline {
             geometry: geometry
         )
         let segments = peekSegments + changed.flatMap {
-            transitionSegments(for: $0, from: from, target: target, sheetCurve: sheetCurve, sheetStart: sheetStart)
+            transitionSegments(
+                for: $0,
+                from: from,
+                target: target,
+                curves: DockTransitionCurves(sheet: sheetCurve, rise: riseCurve),
+                sheetStart: sheetStart
+            )
         }
         let bodyDeactivations = removedBodies(changed: changed, target: target).map {
-            DockTimedAction(offset: $0.removalCurve(sheetCurve: sheetCurve).settleDuration, action: .deactivateBody($0))
+            DockTimedAction(
+                offset: $0.removalCurve(sheetCurve: sheetCurve, riseCurve: riseCurve).settleDuration,
+                action: .deactivateBody($0)
+            )
         }
 
         return makeSequence(
@@ -102,8 +113,10 @@ nonisolated enum DockTimeline {
             from: from[.sheetVisibleHeight],
             to: target[.sheetVisibleHeight]
         ))
-        let segments = changed.map {
-            DockSegment(channel: $0, start: 0, target: target[$0], curve: curve)
+        let segments = changed.map { channel in
+            channel == .suggestionsAlpha
+                ? suggestionsSegment(from: from, target: target, sheetCurve: curve)
+                : DockSegment(channel: channel, start: 0, target: target[channel], curve: curve)
         }
         let bodyDeactivations = removedBodies(changed: changed, target: target).map {
             DockTimedAction(offset: curve.settleDuration, action: .deactivateBody($0))
@@ -164,6 +177,11 @@ nonisolated enum DockTimeline {
         DockState.focusesSearchField(from: fromState, to: to) && from[.dockOffset] == target[.dockOffset]
     }
 
+    private static func opensPanel(from: DockFrame, target: DockFrame, to: DockState) -> Bool {
+        let panelStates: [DockState] = [.browserSettings, .siteSettings, .knowledge]
+        return panelStates.contains(to) && target[.sheetVisibleHeight] > from[.sheetVisibleHeight]
+    }
+
     private static func peekRise(
         from: DockFrame,
         waitsForKeyboard: Bool,
@@ -181,28 +199,26 @@ nonisolated enum DockTimeline {
         for channel: DockChannel,
         from: DockFrame,
         target: DockFrame,
-        sheetCurve: DockCurve,
+        curves: DockTransitionCurves,
         sheetStart: Double
     ) -> [DockSegment] {
         let value = target[channel]
 
         switch channel {
         case .sheetVisibleHeight:
-            return [segment(channel, at: sheetStart, to: value, curve: sheetCurve)]
+            return [segment(channel, at: sheetStart, to: value, curve: curves.rise)]
         case .gearAlpha, .folderAlpha:
             let fade = value == 0
                 ? segment(channel, to: 0, curve: .iconFadeOut)
                 : segment(channel, at: iconFadeDelay, to: value, curve: .iconFade)
             guard from[channel] != 0 else { return [fade] }
             return [segment(channel, to: from[channel], curve: .instant), fade]
-        case .settingsAlpha:
-            return [panelSegment(channel, from: from, target: target, insert: .settingsInsert, remove: .settingsRemove)]
-        case .knowledgeAlpha:
-            return [panelSegment(channel, from: from, target: target, insert: .knowledgeInsert, remove: .knowledgeRemove)]
+        case .settingsAlpha, .knowledgeAlpha:
+            return [segment(channel, to: value, curve: curves.rise)]
         case .suggestionsAlpha:
-            return [suggestionsSegment(from: from, target: target, sheetCurve: sheetCurve)]
+            return [suggestionsSegment(from: from, target: target, sheetCurve: curves.sheet)]
         default:
-            return [segment(channel, to: value, curve: sheetCurve)]
+            return [segment(channel, to: value, curve: curves.sheet)]
         }
     }
 
@@ -218,20 +234,6 @@ nonisolated enum DockTimeline {
         }
 
         return segment(.suggestionsAlpha, to: value, curve: sheetCurve)
-    }
-
-    private static func panelSegment(
-        _ channel: DockChannel,
-        from: DockFrame,
-        target: DockFrame,
-        insert: DockCurve,
-        remove: DockCurve
-    ) -> DockSegment {
-        if target[channel] > from[channel] {
-            return segment(channel, at: panelInsertDelay, to: target[channel], curve: insert)
-        }
-
-        return segment(channel, to: target[channel], curve: remove)
     }
 
     private static func stateChangeActions(fromState: DockState, to: DockState) -> [DockTimedAction] {
@@ -284,12 +286,16 @@ nonisolated enum DockTimeline {
     }
 }
 
+nonisolated private struct DockTransitionCurves {
+    let sheet: DockCurve
+    let rise: DockCurve
+}
+
 private extension DockBody {
-    nonisolated func removalCurve(sheetCurve: DockCurve) -> DockCurve {
+    nonisolated func removalCurve(sheetCurve: DockCurve, riseCurve: DockCurve) -> DockCurve {
         switch self {
         case .suggestions: sheetCurve
-        case .settings: .settingsRemove
-        case .knowledge: .knowledgeRemove
+        case .settings, .knowledge: riseCurve
         }
     }
 }

@@ -101,10 +101,11 @@ struct DockTimelineTests {
         #expect(!staying.segments.contains { $0.channel == .gearAlpha })
     }
 
-    @Test func knowledgeFadesInAfterThePanelDelayAndSuggestionsLeave() {
+    @Test func knowledgeFadesInAsTheSheetRisesAndSuggestionsLeave() {
         let opening = Self.transition(.search, to: .knowledge)
-        #expect(opening.frame(at: 0.15)[.knowledgeAlpha] == 0)
-        #expect(abs(opening.frame(at: 0.33)[.knowledgeAlpha] - 1) < 1e-9)
+        #expect(opening.frame(at: 0.15)[.knowledgeAlpha] > 0)
+        #expect(opening.frame(at: 0.48)[.knowledgeAlpha] < 1)
+        #expect(opening.frame(at: 0.73)[.knowledgeAlpha] == 1)
         #expect(actions(in: opening, at: 0.48).contains(.deactivateBody(.suggestions)))
     }
 
@@ -283,11 +284,49 @@ struct DockTimelineTests {
         #expect(release.actions.contains(DockTimedAction(offset: 0.6, action: .deactivateBody(.suggestions))))
     }
 
-    @Test func settingsLeaveQuickly() {
+    @Test func settingsFadeOutWithTheFallingSheet() {
         let closing = Self.transition(.browserSettings, to: .collapsed)
-        let settle = DockCurve.settingsRemove.settleDuration
-        #expect(closing.frame(at: settle)[.settingsAlpha] == 0)
-        #expect(actions(in: closing, at: settle).contains(.deactivateBody(.settings)))
+        #expect(closing.frame(at: 0.1)[.settingsAlpha] > 0)
+        #expect(closing.frame(at: 0.48)[.settingsAlpha] == 0)
+        #expect(actions(in: closing, at: 0.48).contains(.deactivateBody(.settings)))
+    }
+
+    @Test func knowledgeFadesOutWithTheFallingSheet() {
+        let closing = Self.transition(.knowledge, to: .collapsed)
+        #expect(closing.frame(at: 0.1)[.knowledgeAlpha] > 0)
+        #expect(closing.frame(at: 0.48)[.knowledgeAlpha] == 0)
+        #expect(actions(in: closing, at: 0.48).contains(.deactivateBody(.knowledge)))
+    }
+
+    @Test func openingBrowserSettingsSettlesWhenOpeningSearchWould() {
+        let collapsed = DockLayout.frame(for: .collapsed, geometry: Self.keyboardGeometry, carryingCoverFrom: nil)
+        let settings = DockLayout.frame(for: .browserSettings, geometry: Self.keyboardGeometry, carryingCoverFrom: nil)
+        let opening = DockTimeline.transition(
+            from: collapsed,
+            fromState: .collapsed,
+            to: .browserSettings,
+            geometry: Self.keyboardGeometry,
+            reduceMotion: false
+        )
+        #expect(opening.frame(at: 0.84)[.sheetVisibleHeight] < settings[.sheetVisibleHeight])
+        #expect(opening.frame(at: 0.85)[.sheetVisibleHeight] == settings[.sheetVisibleHeight])
+        #expect(opening.frame(at: 0.84)[.settingsAlpha] < 1)
+        #expect(opening.frame(at: 0.85)[.settingsAlpha] == 1)
+    }
+
+    @Test func openingKnowledgeSettlesWhenOpeningSearchWould() {
+        let collapsed = DockLayout.frame(for: .collapsed, geometry: Self.keyboardGeometry, carryingCoverFrom: nil)
+        let knowledge = DockLayout.frame(for: .knowledge, geometry: Self.keyboardGeometry, carryingCoverFrom: nil)
+        let opening = DockTimeline.transition(
+            from: collapsed,
+            fromState: .collapsed,
+            to: .knowledge,
+            geometry: Self.keyboardGeometry,
+            reduceMotion: false
+        )
+        #expect(opening.frame(at: 0.84)[.sheetVisibleHeight] < knowledge[.sheetVisibleHeight])
+        #expect(opening.frame(at: 0.85)[.sheetVisibleHeight] == knowledge[.sheetVisibleHeight])
+        #expect(opening.frame(at: 0.85)[.knowledgeAlpha] == 1)
     }
 
     @Test func submitGrowsWithTheCoverAndSwapsAtThirtyHundredths() {
@@ -331,6 +370,22 @@ struct DockTimelineTests {
     @Test func releaseLeavesTheStateRequestToTheController() {
         let release = Self.release()
         #expect(actions(in: release, at: 0) == [.haptic(.snap), .unfocusField])
+    }
+
+    @Test func dragClosingKnowledgeHidesSuggestionsUntilTheSheetSettles() {
+        var dragged = Self.frame(for: .knowledge)
+        dragged[.sheetVisibleHeight] = 400
+        dragged[.pillProgress] = 0.5
+        let release = DockTimeline.release(
+            from: dragged,
+            to: .collapsed,
+            fromState: .knowledge,
+            geometry: Self.phoneGeometry,
+            reduceMotion: false
+        )
+        #expect(shownSuggestions(in: release, at: 0.12) == 0)
+        #expect(shownSuggestions(in: release, at: 0.47) == 0)
+        #expect(release.frame(at: DockCurve.sheet.settleDuration)[.suggestionsAlpha] == 1)
     }
 
     @Test func releaseDeactivatesTheSuggestionsBodyAtTheSheetSettle() {

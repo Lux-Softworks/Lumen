@@ -22,6 +22,36 @@ struct DockAppearanceTests {
         #expect(appearance[.pillWidth] == 80)
     }
 
+    @Test func hiddenStripHidesTheButtons() {
+        let appearance = Self.appearance(of: Self.frame(for: .hidden))
+
+        #expect(appearance[.collapsedControlsAlpha] == 0)
+    }
+
+    @Test func buttonsFadeInStepWithTheSheetHeight() {
+        var frame = Self.frame(for: .collapsed)
+        frame[.sheetVisibleHeight] = 50
+        let appearance = Self.appearance(of: frame)
+
+        #expect(appearance[.collapsedControlsAlpha] == 0.5)
+    }
+
+    @Test func hiddenStripHidesTheSearchButton() {
+        let appearance = Self.appearance(of: Self.frame(for: .hidden))
+
+        #expect(appearance[.pillMaskAlpha] == 0)
+        #expect(appearance[.magGlassAlpha] == 0)
+    }
+
+    @Test func searchButtonFadesInStepWithTheSheetHeight() {
+        var frame = Self.frame(for: .collapsed)
+        frame[.sheetVisibleHeight] = 50
+        let appearance = Self.appearance(of: frame)
+
+        #expect(appearance[.pillMaskAlpha] == 0.5)
+        #expect(appearance[.magGlassAlpha] == 0.5)
+    }
+
     @Test func openPillShowsSearchRowOnly() {
         let appearance = Self.appearance(of: Self.frame(for: .search))
 

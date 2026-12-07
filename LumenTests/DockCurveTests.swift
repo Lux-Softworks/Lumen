@@ -5,8 +5,20 @@ import Testing
 struct DockCurveTests {
     nonisolated static let namedCurves: [DockCurve] = [
         .sheet, .cover, .launchRise, .submitReturn, .surfaceFade,
-        .iconFade, .knowledgeInsert, .knowledgeRemove, .settingsInsert, .settingsRemove
+        .iconFade, .iconFadeOut
     ]
+
+    @Test func stretchedSpringKeepsItsShapeOverTheLongerTime() {
+        let stretched = DockCurve.keyboardFallback.stretched(toSettleIn: 0.85)
+        let factor = 0.85 / 0.6
+        #expect(stretched.settleDuration == 0.85)
+        #expect(abs(stretched.progress(at: 0.1 * factor) - DockCurve.keyboardFallback.progress(at: 0.1)) < 1e-9)
+        #expect(abs(stretched.progress(at: 0.3 * factor) - DockCurve.keyboardFallback.progress(at: 0.3)) < 1e-9)
+    }
+
+    @Test func stretchedBezierKeepsItsControlPoints() {
+        #expect(DockCurve.sheet.stretched(toSettleIn: 0.73) == .bezier(x1: 0.22, y1: 1, x2: 0.36, y2: 1, duration: 0.73))
+    }
 
     @Test func sheetCurveMatchesItsBezierAtTheMidParameter() {
         let progress = DockCurve.sheet.progress(at: 0.3425 * 0.48)

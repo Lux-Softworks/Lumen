@@ -28,10 +28,6 @@ nonisolated enum DockCurve: Equatable, Sendable {
     static let surfaceFade = DockCurve.spring(duration: 0.3)
     static let iconFade = DockCurve.bezier(x1: 0.42, y1: 0, x2: 1, y2: 1, duration: 0.22)
     static let iconFadeOut = DockCurve.bezier(x1: 0, y1: 0, x2: 0.58, y2: 1, duration: 0.10)
-    static let knowledgeInsert = DockCurve.bezier(x1: 0, y1: 0, x2: 0.58, y2: 1, duration: 0.18)
-    static let knowledgeRemove = DockCurve.bezier(x1: 0, y1: 0, x2: 0.58, y2: 1, duration: 0.08)
-    static let settingsInsert = DockCurve.spring(duration: 0.25)
-    static let settingsRemove = DockCurve.spring(duration: 0.05)
 
     private static let springResidualTolerance = 0.0005
     private static let springSearchSpan = 3.0
@@ -63,6 +59,29 @@ nonisolated enum DockCurve: Equatable, Sendable {
             initialVelocity: initialVelocity,
             duration: spring.duration
         ))
+    }
+
+    func stretched(toSettleIn duration: Double) -> DockCurve {
+        let original = settleDuration
+        guard original > 0, duration > 0 else { return self }
+        let factor = duration / original
+
+        switch self {
+        case .bezier(let x1, let y1, let x2, let y2, _):
+            return .bezier(x1: x1, y1: y1, x2: x2, y2: y2, duration: duration)
+        case .spring(let springDuration):
+            return .spring(duration: springDuration * factor)
+        case .physicalSpring(let spring):
+            return .physicalSpring(DockSpring(
+                mass: spring.mass,
+                stiffness: spring.stiffness / (factor * factor),
+                damping: spring.damping / factor,
+                initialVelocity: spring.initialVelocity / factor,
+                duration: duration
+            ))
+        case .instant:
+            return .instant
+        }
     }
 
     func progress(at elapsed: Double) -> Double {

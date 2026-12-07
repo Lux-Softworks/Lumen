@@ -48,6 +48,7 @@ final class DockViewController: UIViewController, UIGestureRecognizerDelegate {
     private var coverChannelsLive = false
     private var isIncognitoPalette: Bool?
     private var pan: DockPanSession?
+    private var scrollScrub: DockScrollHide?
     private var keyboardHeight: Double?
     private let keyboardMemory = DockKeyboardMemory()
     private static let keyboardLogger = AppLogger.make("dock.keyboard")
@@ -479,6 +480,7 @@ extension DockViewController {
 extension DockViewController {
     private func handleStateChange(to newState: DockState) {
         guard pan == nil || newState == dockState else { return }
+        scrollScrub = nil
         transition(to: newState)
         pendingRelease = nil
     }
@@ -1177,6 +1179,70 @@ extension DockViewController {
         pan = nil
         panRecognizer.isEnabled = false
         panRecognizer.isEnabled = true
+    }
+}
+
+extension DockViewController {
+    func pageScrolled(to offset: Double, by delta: Double, maxOffset: Double, isDragging: Bool) {
+        guard let geometry, hasStarted, pan == nil, dockState == .collapsed || dockState == .hidden else {
+            scrollScrub = nil
+            return
+        }
+        if scrollScrub == nil && isDragging {
+            beginScrollScrub(geometry: geometry)
+        }
+        guard let scrub = scrollScrub else {
+            revealNearTop(offset: offset)
+            return
+        }
+        let next = scrub.scrolled(to: offset, by: delta, maxOffset: maxOffset)
+        scrollScrub = next
+        guard next != scrub else { return }
+        let frame = next.frame(geometry: geometry, carryingCoverFrom: currentFrame(), content: trailingContent)
+        animator.present(frame, geometry: geometry, targets: layerTargets())
+    }
+
+    func pageReleased(velocity: Double, at offset: Double) {
+        guard let scrub = scrollScrub, let geometry else { return }
+        scrollScrub = nil
+        let target = scrub.released(pageVelocity: velocity, at: offset)
+        let startState = dockState
+        guard target == startState || inputs?.state == target else {
+            pendingRelease = DockPendingRelease(target: target, startState: startState, fingerVelocity: velocity)
+            performAction(.requestState(target), forcesAsync: false)
+            return
+        }
+        let sequence = DockTimeline.release(
+            from: currentFrame(),
+            to: target,
+            fromState: startState,
+            geometry: geometry,
+            fingerVelocity: velocity,
+            reduceMotion: UIAccessibility.isReduceMotionEnabled,
+            content: trailingContent
+        )
+        start(sequence, entering: target)
+    }
+
+    private func beginScrollScrub(geometry: DockGeometry) {
+        let frame = currentFrame()
+        let resting = DockLayout.frame(for: dockState, geometry: geometry, carryingCoverFrom: frame, content: trailingContent)
+        guard DockScrollHide.isStripMotion(from: frame, to: resting) else { return }
+        clock.cancel()
+        let leftovers = DockInterruption.pan.deliverableActions(from: unfiredActions)
+        unfiredActions = []
+        animator.present(frame, geometry: geometry, targets: layerTargets())
+        setBodies(activeIn: frame)
+        pendingRelease = nil
+        scrollScrub = DockScrollHide(visibleHeight: frame[.sheetVisibleHeight])
+        for action in leftovers {
+            performAction(action, forcesAsync: true)
+        }
+    }
+
+    private func revealNearTop(offset: Double) {
+        guard offset < DockScrollHide.revealZone, dockState == .hidden, inputs?.state == .hidden else { return }
+        performAction(.requestState(.collapsed), forcesAsync: false)
     }
 }
 

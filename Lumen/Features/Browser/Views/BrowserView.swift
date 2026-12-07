@@ -21,8 +21,7 @@ struct BrowserView: View {
     @State private var pageCommitted = false
     @State private var showNavigationCover = false
 
-    @State private var topBarOffset: CGFloat = 47
-    @State private var scrollDownAccumulator: CGFloat = 0
+    @State private var dockScrollLink = DockScrollLink()
 
     @State private var urlText: String = ""
     @State private var editingSuggestion: Bool = false
@@ -91,30 +90,6 @@ struct BrowserView: View {
     private func updateState(_ action: @escaping () -> Void) {
         DispatchQueue.main.async {
             action()
-        }
-    }
-
-    private func commitScrollUpdate(
-        newTopBarOffset: CGFloat,
-        newDockState: DockState,
-        newAccumulator: CGFloat
-    ) {
-        let topChanged = newTopBarOffset != topBarOffset
-        let barChanged = newDockState != dockState
-        let accChanged = newAccumulator != scrollDownAccumulator
-
-        guard topChanged || barChanged || accChanged else { return }
-
-        DispatchQueue.main.async {
-            if accChanged {
-                scrollDownAccumulator = newAccumulator
-            }
-            if topChanged || barChanged {
-                withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) {
-                    if topChanged { topBarOffset = newTopBarOffset }
-                    if barChanged { dockState = newDockState }
-                }
-            }
         }
     }
 
@@ -395,79 +370,25 @@ struct BrowserView: View {
         .allowsHitTesting(activeTabViewState == .fullScreen && webViewReady)
         .disabled(activeTabViewState != .fullScreen || !webViewReady)
         .onAppear {
-            let statusBarHeight = getStatusBarHeight(geometry)
-            topBarOffset = statusBarHeight
-            scrollDownAccumulator = 0
-
-            tab.viewModel.onScrollUpdate = { offset, delta, contentHeight, frameHeight in
-                guard dockState == .collapsed || dockState == .hidden else { return }
-
-                let maxScroll = contentHeight - frameHeight
-                let statusBarHeight = getStatusBarHeight(geometry)
-
-                var newTopBarOffset = topBarOffset
-                var newDockState = dockState
-                var newAccumulator = scrollDownAccumulator
-
-                if offset < 100 {
-                    newAccumulator = 0
-                    if topBarOffset != statusBarHeight || dockState == .hidden {
-                        newTopBarOffset = statusBarHeight
-                        newDockState = .collapsed
-                    }
-                    if offset <= 0 {
-                        commitScrollUpdate(
-                            newTopBarOffset: newTopBarOffset,
-                            newDockState: newDockState,
-                            newAccumulator: newAccumulator
-                        )
-                        return
-                    }
-                }
-
-                if contentHeight > 0 && offset >= maxScroll - 5 {
-                    newAccumulator = 0
-                    commitScrollUpdate(
-                        newTopBarOffset: newTopBarOffset,
-                        newDockState: newDockState,
-                        newAccumulator: newAccumulator
-                    )
-                    return
-                }
-
-                if delta > 3 && offset > 30 && topBarOffset != 0 {
-                    newTopBarOffset = 0
-                } else if delta < -5 && topBarOffset == 0 {
-                    newTopBarOffset = statusBarHeight
-                }
-
-                if delta > 3 {
-                    newAccumulator = min(scrollDownAccumulator + delta, 300)
-                    if newAccumulator > 120 && dockState == .collapsed {
-                        newDockState = .hidden
-                    }
-                } else if delta < -10 {
-                    newAccumulator = 0
-                    if dockState == .hidden {
-                        newDockState = .collapsed
-                    }
-                }
-
-                commitScrollUpdate(
-                    newTopBarOffset: newTopBarOffset,
-                    newDockState: newDockState,
-                    newAccumulator: newAccumulator
+            tab.viewModel.onScrollUpdate = { [dockScrollLink] scroll in
+                dockScrollLink.pageScrolled(
+                    to: scroll.offset,
+                    by: scroll.delta,
+                    maxOffset: scroll.maxOffset,
+                    isDragging: scroll.isDragging
                 )
+            }
+            tab.viewModel.onScrollRelease = { [dockScrollLink] release in
+                dockScrollLink.pageReleased(velocity: release.velocity, at: release.offset)
             }
         }
         .onDisappear {
             tab.viewModel.onScrollUpdate = nil
+            tab.viewModel.onScrollRelease = nil
         }
         .onChange(of: tab.viewModel.pageReadyToken) {
-            updateState { scrollDownAccumulator = 0 }
             updateState {
                 withAnimation(reduceMotion ? nil : .easeOut(duration: 0.15)) {
-                    topBarOffset = getStatusBarHeight(geometry)
                     let currentURL = tab.viewModel.currentURL?.absoluteString ?? ""
                     let isBlank = currentURL.isEmpty || currentURL == "about:blank"
 
@@ -608,7 +529,8 @@ struct BrowserView: View {
         
         return DockRepresentable(
             inputs: dockInputs(viewModel: viewModel),
-            callbacks: dockCallbacks(viewModel: viewModel)
+            callbacks: dockCallbacks(viewModel: viewModel),
+            scrollLink: dockScrollLink
         )
         .environment(\.openKnowledgeSource, handleOpenKnowledgeSource)
         .ignoresSafeArea()

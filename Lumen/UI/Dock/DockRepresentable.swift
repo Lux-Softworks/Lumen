@@ -5,14 +5,18 @@ import UIKit
 struct DockRepresentable: UIViewControllerRepresentable {
     let inputs: DockInputs
     let callbacks: DockCallbacks
+    let scrollLink: DockScrollLink
 
     func makeUIViewController(context: Context) -> DockViewController {
-        DockViewController(callbacks: callbacks)
+        let controller = DockViewController(callbacks: callbacks)
+        scrollLink.dock = controller
+        return controller
     }
 
     func updateUIViewController(_ controller: DockViewController, context: Context) {
         let animation = context.transaction.animation
         
+        scrollLink.dock = controller
         controller.callbacks = callbacks
         controller.applyEnvironment(
             DockEnvironment(

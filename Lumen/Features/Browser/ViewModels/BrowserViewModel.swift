@@ -379,32 +379,66 @@ final class BrowserViewModel: NSObject, ObservableObject {
 
     @Published var themeColor: UIColor?
 
-    var onScrollUpdate: ((CGFloat, CGFloat, CGFloat, CGFloat) -> Void)?
+    var onScrollUpdate: ((PageScroll) -> Void)?
+    var onScrollRelease: ((PageScrollRelease) -> Void)?
 
     private func startScrollObservation(_ webView: WKWebView) {
+        let panRecognizer = webView.scrollView.panGestureRecognizer
+        panRecognizer.removeTarget(self, action: #selector(handleScrollPan(_:)))
+        panRecognizer.addTarget(self, action: #selector(handleScrollPan(_:)))
         observations.append(
             webView.scrollView.observe(\.contentOffset, options: [.old, .new]) { [weak self, weak webView] _, change in
                 guard let newY = change.newValue?.y,
-                    let oldY = change.oldValue?.y
+                    let oldY = change.oldValue?.y,
+                    newY != oldY
                 else { return }
-
-                let delta = newY - oldY
-                let absDelta = abs(delta)
-
-                let isNearTop = newY < 110
-                let isMeaningfulScroll = absDelta >= 3
-                guard isNearTop || isMeaningfulScroll else { return }
 
                 DispatchQueue.main.async {
                     guard let self = self, let webView = webView else { return }
-                    self.onScrollUpdate?(
-                        newY, delta, webView.scrollView.contentSize.height, webView.scrollView.bounds.height)
+                    self.onScrollUpdate?(PageScroll(offset: newY, delta: newY - oldY, scrollView: webView.scrollView))
                 }
             }
         )
     }
 
+    @objc private func handleScrollPan(_ recognizer: UIPanGestureRecognizer) {
+        switch recognizer.state {
+        case .ended, .cancelled, .failed:
+            guard let scrollView = recognizer.view as? UIScrollView else { return }
+            let release = PageScrollRelease(
+                velocity: -recognizer.velocity(in: scrollView).y,
+                offset: scrollView.contentOffset.y
+            )
+            DispatchQueue.main.async { [weak self] in
+                self?.onScrollRelease?(release)
+            }
+        default:
+            break
+        }
+    }
+
     deinit {
         observations.forEach { $0.invalidate() }
     }
+}
+
+struct PageScroll {
+    let offset: CGFloat
+    let delta: CGFloat
+    let maxOffset: CGFloat
+    let isDragging: Bool
+
+    @MainActor
+    init(offset: CGFloat, delta: CGFloat, scrollView: UIScrollView) {
+        self.offset = offset
+        self.delta = delta
+        maxOffset = scrollView.contentSize.height + scrollView.adjustedContentInset.bottom - scrollView.bounds.height
+        let dragState = scrollView.panGestureRecognizer.state
+        isDragging = dragState == .began || dragState == .changed
+    }
+}
+
+struct PageScrollRelease {
+    let velocity: CGFloat
+    let offset: CGFloat
 }
