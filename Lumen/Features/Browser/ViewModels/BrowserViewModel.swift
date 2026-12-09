@@ -76,7 +76,9 @@ final class BrowserViewModel: NSObject, ObservableObject {
             nav.onBlockedTrackersChanged = { [weak self] count in
                 self?.blockedTrackersCount = count
             }
-            blockedTrackersCount = nav.blockedTrackerHosts.count
+            if blockedTrackersCount != nav.blockedTrackerHosts.count {
+                blockedTrackersCount = nav.blockedTrackerHosts.count
+            }
         }
 
         if let uiDelegate = webView.uiDelegate as? BrowserUIDelegate {
