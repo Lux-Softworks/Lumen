@@ -56,6 +56,10 @@ nonisolated enum DockLayout {
         return min(keyboardHeight + searchClearanceAboveKeyboard, knowledgeRatio * geometry.screenHeight)
     }
 
+    static func suggestionsBottom(geometry: DockGeometry) -> Double {
+        sheetHeight(for: .search, geometry: geometry) - (geometry.keyboardHeight ?? 0)
+    }
+
     static func isExpanded(_ state: DockState) -> Bool {
         state != .hidden && state != .collapsed
     }

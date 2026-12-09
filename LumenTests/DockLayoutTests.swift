@@ -31,6 +31,22 @@ struct DockLayoutTests {
         #expect(frame(for: .search, geometry: geometry)[.sheetVisibleHeight] == 852 * 0.9)
     }
 
+    @Test func suggestionsEndAtTheKeyboardTop() {
+        var geometry = Self.phoneGeometry
+        geometry.keyboardHeight = 336
+        #expect(DockLayout.suggestionsBottom(geometry: geometry) == 235)
+    }
+
+    @Test func suggestionsEndAtTheKeyboardTopWhenTheSheetIsCapped() {
+        var geometry = Self.phoneGeometry
+        geometry.keyboardHeight = 700
+        #expect(abs(DockLayout.suggestionsBottom(geometry: geometry) - 66.8) < 0.000_001)
+    }
+
+    @Test func suggestionsEndAtTheSearchSheetBottomWhenNoKeyboardIsKnown() {
+        #expect(DockLayout.suggestionsBottom(geometry: Self.phoneGeometry) == 852 * 0.67)
+    }
+
     @Test func settingsSheetKeepsItsHeightWhenTheKeyboardIsKnown() {
         var geometry = Self.phoneGeometry
         geometry.keyboardHeight = 336
