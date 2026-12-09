@@ -99,6 +99,8 @@ final class BrowserViewModel: NSObject, ObservableObject {
     func captureSnapshot() async -> UIImage? {
         guard let webView = webView else { return nil }
 
+        webView.scrollView.setContentOffset(webView.scrollView.contentOffset, animated: false)
+
         let config = WKSnapshotConfiguration()
         config.rect = webView.bounds
         config.snapshotWidth = NSNumber(value: Double(min(webView.bounds.width, 480)))

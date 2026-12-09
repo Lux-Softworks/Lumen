@@ -12,7 +12,9 @@ struct BrowserView: View {
 
     @State private var activeTabViewState: TabViewState = .fullScreen
     @State private var shrinkProgress: CGFloat = 0
-    @State private var tabSelectionOrigin: CGPoint?
+    @State private var tabSelectionOrigin: TabCardGeometry.ZoomTarget?
+    @State private var isRevealingLivePage = false
+    @State private var measuredTopSafeArea: CGFloat = 0
     @State private var tabOverlayResetToken: Int = 0
     @State private var pendingShrinkBelowId: UUID?
 
@@ -83,7 +85,7 @@ struct BrowserView: View {
     }
 
     private func getStatusBarHeight(_ geometry: GeometryProxy) -> CGFloat {
-        let top = geometry.safeAreaInsets.top
+        let top = measuredTopSafeArea > 0 ? measuredTopSafeArea : geometry.safeAreaInsets.top
         return top > 0 ? top : 44
     }
 
@@ -149,11 +151,15 @@ struct BrowserView: View {
             .environment(\.pageThemeColor, pageColor)
             .environment(\.ambientPalette, ambient)
             .transaction(value: pageColor) { txn in
-                if !reduceMotion {
+                if !reduceMotion, !txn.disablesAnimations, txn.animation == nil {
                     txn.animation = PremiumTokens.themeColorTween
                 }
             }
             .ignoresSafeArea()
+            .background {
+                Color.clear
+                    .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { measuredTopSafeArea = $0 }
+            }
             .modifier(
                 NavigationCoverChangeHandlers(
                     showNavigationCover: $showNavigationCover,
@@ -230,7 +236,7 @@ struct BrowserView: View {
             backgroundLayer(geometry: geometry)
                 .accessibilityHidden(isDockModal)
                 .zIndex(0)
-            tabOverlayLayer()
+            tabOverlayLayer(geometry: geometry)
                 .accessibilityHidden(isDockModal)
                 .zIndex(1)
             activeTabLayer(geometry: geometry)
@@ -253,7 +259,7 @@ struct BrowserView: View {
     }
 
     @ViewBuilder
-    private func tabOverlayLayer() -> some View {
+    private func tabOverlayLayer(geometry: GeometryProxy) -> some View {
         let opacity: Double = {
             if tabManager.tabs.isEmpty { return 0 }
             switch activeTabViewState {
@@ -275,7 +281,15 @@ struct BrowserView: View {
             shrinkProgress: shrinkProgress,
             resetToken: tabOverlayResetToken,
             pendingShrinkBelowId: pendingShrinkBelowId,
-            onSelectTab: { id, origin in handleSelectTab(id: id, origin: origin) }
+            statusBarHeight: getStatusBarHeight(geometry),
+            onSelectTab: { id, origin in handleSelectTab(id: id, origin: origin) },
+            onLastTabSwipedAway: {
+                withTransaction(Transaction(animation: nil)) {
+                    urlText = ""
+                    activeTab?.viewModel.urlString = ""
+                    dockState = .search
+                }
+            }
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .ignoresSafeArea()
@@ -321,7 +335,7 @@ struct BrowserView: View {
             case .shrunk:
                 return 0
             case .fullScreen:
-                return 0
+                return isRevealingLivePage ? 1 : 0
             }
         }()
 
@@ -403,75 +417,31 @@ struct BrowserView: View {
 
     @ViewBuilder
     private func transitionOverlay(geometry: GeometryProxy, progress: CGFloat) -> some View {
-        let toolbarHeight: CGFloat = 80
-        let baseTargetScale: CGFloat = 0.69
-        let isMultiTab = tabManager.tabs.count > 1
-        let targetScale: CGFloat = isMultiTab ? baseTargetScale * 1.02 : baseTargetScale
-        let cornerRadius: CGFloat = 16
-        let headerHeight: CGFloat = 36
-
-        let toolbarYPosition = geometry.size.height - toolbarHeight
-        let cardHeight = min(geometry.size.height * targetScale, toolbarYPosition)
-        let headerSpace = max(0, (toolbarYPosition - cardHeight) / 2)
-        let cardCenterY = headerSpace + cardHeight / 2
+        let cardLayout = TabCardGeometry(screenSize: geometry.size, statusBarHeight: getStatusBarHeight(geometry))
+        let zoomTarget = tabSelectionOrigin ?? .slot(0)
+        let targetFrame = cardLayout.frame(for: zoomTarget)
+        let targetScale = targetFrame.width / max(1, geometry.size.width)
 
         let centerX = geometry.size.width / 2
-        let originX = tabSelectionOrigin?.x ?? centerX
-        let originY = tabSelectionOrigin?.y ?? cardCenterY
+        let originX = targetFrame.midX
+        let originY = targetFrame.midY
 
         let currentX = lerp(centerX, originX, progress)
         let currentY = lerp(geometry.size.height / 2, originY, progress)
         let currentScale = lerp(1.0, targetScale, progress)
-        let lerpCornerRadius = lerp(0, cornerRadius / targetScale, progress)
+        let lerpCornerRadius = TabCardGeometry.zoomCornerRadius(
+            progress: progress,
+            screenCornerRadius: TabCardGeometry.screenCornerRadius(bottomSafeAreaInset: geometry.safeAreaInsets.bottom)
+        )
 
-        let currentCardWidth = geometry.size.width * currentScale
-        let currentCardHeight = geometry.size.height * currentScale
-        let cardTopEdgeY = currentY - (currentCardHeight / 2)
-
-        let currentHeaderTranslate = lerp(0, headerHeight / baseTargetScale, progress)
-        let headerSlotHeight = lerp(
-            getStatusBarHeight(geometry), headerHeight / baseTargetScale, progress)
-
-        let titleOpacity: CGFloat = {
-            switch activeTabViewState {
-            case .shrinking:
-                return isMultiTab ? lerp(1, 0, progress) : min(1, max(0, progress * 5))
-            case .expanding:
-                return lerp(1, 0, progress)
-            default:
-                return 0
-            }
-        }()
+        let headerSlotHeight = cardLayout.statusBarHeight
+        let outlineTop = TabCardGeometry.zoomOutlineTop(progress: progress, headerSlotHeight: headerSlotHeight)
 
         ZStack(alignment: .top) {
-            if let tab = activeTab {
-                tabHeaderContent(tab: tab, textOpacity: titleOpacity)
-                    .padding(.horizontal, 10)
-                    .frame(width: currentCardWidth, height: headerHeight)
-                    .position(x: currentX, y: cardTopEdgeY + (headerHeight / 2) - 2)
-                    .zIndex(1)
-            }
-
             VStack(spacing: 0) {
-                ZStack(alignment: .top) {
-                    Color.clear
-                        .frame(height: headerSlotHeight)
-                        .frame(maxWidth: .infinity)
-
-                    headerStripColor(tab: activeTab)
-                        .clipShape(
-                            UnevenRoundedRectangle(
-                                cornerRadii: .init(
-                                    topLeading: lerpCornerRadius,
-                                    bottomLeading: 0,
-                                    bottomTrailing: 0,
-                                    topTrailing: lerpCornerRadius
-                                ),
-                                style: .continuous
-                            )
-                        )
-                        .offset(y: currentHeaderTranslate)
-                }
+                headerStripColor(tab: activeTab)
+                    .frame(height: headerSlotHeight)
+                    .frame(maxWidth: .infinity)
 
                 ZStack {
                     if let tab = activeTab, let snapshot = tab.snapshot {
@@ -479,21 +449,26 @@ struct BrowserView: View {
                             .resizable()
                             .scaledToFill()
                     } else {
-                        Color(white: 0.08)
+                        TabSnapshotPlaceholder()
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .clipShape(
-                    UnevenRoundedRectangle(
-                        cornerRadii: .init(
-                            topLeading: lerpCornerRadius,
-                            bottomLeading: lerpCornerRadius,
-                            bottomTrailing: lerpCornerRadius,
-                            topTrailing: lerpCornerRadius
-                        ),
-                        style: .continuous
-                    )
-                )
+                .frame(maxWidth: .infinity)
+                .frame(height: geometry.size.height - headerSlotHeight)
+                .clipped()
+            }
+            .mask(alignment: .bottom) {
+                RoundedRectangle(cornerRadius: lerpCornerRadius, style: .continuous)
+                    .frame(height: geometry.size.height - outlineTop)
+            }
+            .overlay(alignment: .top) {
+                if let tab = activeTab {
+                    tabHeaderContent(tab: tab, fade: TabCardGeometry.zoomHeaderFade(progress: progress, target: zoomTarget))
+                        .padding(.horizontal, 10)
+                        .frame(width: cardLayout.cardWidth, height: cardLayout.cardHeaderHeight)
+                        .scaleEffect(1 / TabCardGeometry.scale)
+                        .frame(width: geometry.size.width, height: headerSlotHeight)
+                        .offset(y: TabCardGeometry.zoomHeaderLift(progress: progress, headerSlotHeight: headerSlotHeight))
+                }
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
             .scaleEffect(currentScale, anchor: .center)
@@ -504,24 +479,21 @@ struct BrowserView: View {
     }
 
     @ViewBuilder
-    private func tabHeaderContent(tab: Tab, textOpacity: CGFloat = 1) -> some View {
+    private func tabHeaderContent(tab: Tab, fade: TabCardGeometry.HeaderFade) -> some View {
         TabHeaderLabel(
             title: tab.title,
             url: tab.viewModel.currentURL ?? tab.url,
             isIncognito: tab.isIncognito,
-            textOpacity: textOpacity,
+            textOpacity: fade.titleOpacity,
+            iconOpacity: fade.iconOpacity,
             iconSize: 20,
-            contrastBackground: tab.themeColor
+            contrastBackground: tab.themeColor ?? .black
         )
     }
 
     @ViewBuilder
     private func headerStripColor(tab: Tab?) -> some View {
-        if let themeColor = tab?.viewModel.themeColor {
-            Color(themeColor)
-        } else {
-            Color.clear
-        }
+        tab?.themeColor.map { Color(uiColor: $0) } ?? Color.black
     }
 
     private func dock() -> some View {
@@ -692,7 +664,7 @@ struct BrowserView: View {
             withTransaction(setup) {
                 if tabManager.tabs.count > 1, let below = tabManager.tabBelowActive {
                     pendingShrinkBelowId = below.id
-                    tabSelectionOrigin = computeRightLandingPoint()
+                    tabSelectionOrigin = .slot(1)
                 } else {
                     pendingShrinkBelowId = nil
                     tabSelectionOrigin = nil
@@ -713,21 +685,7 @@ struct BrowserView: View {
         }
     }
 
-    private func computeRightLandingPoint() -> CGPoint {
-        let screen = UIScreen.main.bounds.size
-        let toolbarHeight: CGFloat = 80
-        let targetScale: CGFloat = 0.69
-        let toolbarYPosition = screen.height - toolbarHeight
-        let cardHeight = min(screen.height * targetScale, toolbarYPosition)
-        let headerSpace = max(0, (toolbarYPosition - cardHeight) / 2)
-        let cardCenterY = headerSpace + cardHeight / 2
-        let centerX = screen.width / 2
-        let cardWidth = screen.width * targetScale
-        let landingX = centerX + cardWidth * 0.90
-        return CGPoint(x: landingX, y: cardCenterY)
-    }
-
-    private func handleSelectTab(id: UUID, origin: CGPoint? = nil) {
+    private func handleSelectTab(id: UUID, origin: TabCardGeometry.ZoomTarget? = nil) {
         guard !isTransitioning else { return }
         guard activeTabViewState == .shrunk else { return }
         guard tabManager.tabs.contains(where: { $0.id == id }) else { return }
@@ -749,8 +707,14 @@ struct BrowserView: View {
                 self.tabManager.moveActiveTabToTop()
                 self.activeTabViewState = .fullScreen
                 self.webViewReady = true
+                self.isRevealingLivePage = true
                 self.tabSelectionOrigin = nil
                 self.tabOverlayResetToken &+= 1
+            }
+            DispatchQueue.main.async {
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.15)) {
+                    self.isRevealingLivePage = false
+                }
             }
         }
     }
@@ -1006,7 +970,7 @@ private struct ActiveTabChangedHandlers: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onChange(of: tabManager.activeTabId) { _, newId in
-                if !tabManager.tabs.isEmpty {
+                if activeTabViewState.dismissesKeyboardOnActiveTabChange(tabsRemaining: tabManager.tabs.count) {
                     DispatchQueue.main.async {
                         addressBarUnfocusRequest += 1
                     }

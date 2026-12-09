@@ -7,24 +7,24 @@ struct TabOverlayView: View {
     var shrinkProgress: CGFloat = 1
     var resetToken: Int = 0
     var pendingShrinkBelowId: UUID?
-    var onSelectTab: (UUID, CGPoint) -> Void
-
-    private let scale: CGFloat = 0.69
-    private let toolbarHeight: CGFloat = 80
+    var statusBarHeight: CGFloat
+    var onSelectTab: (UUID, TabCardGeometry.ZoomTarget) -> Void
+    var onLastTabSwipedAway: () -> Void = {}
 
     @State private var lastScrolledToId: UUID?
     @State private var lastTabSwitchAt: Date = .distantPast
     @State private var scrollOffset: CGFloat = 0
     @State private var isDeletingTab: Bool = false
+    @State private var shownTabCount: Int = 0
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { geo in
-            let config = calculateLayout(in: geo)
+            let config = TabCardGeometry(screenSize: geo.size, statusBarHeight: statusBarHeight)
 
             VStack(spacing: 0) {
-                Color.clear.frame(height: config.headerHeight)
+                Color.clear.frame(height: config.topSpace)
 
                 ScrollViewReader { proxy in
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -37,6 +37,7 @@ struct TabOverlayView: View {
                                     hiddenTabId: hiddenTabId,
                                     shrinkProgress: shrinkProgress,
                                     onSelectTab: onSelectTab,
+                                    onLastTabSwipedAway: onLastTabSwipedAway,
                                     lastScrolledToId: $lastScrolledToId,
                                     isDeletingTab: $isDeletingTab,
                                     reduceMotion: reduceMotion
@@ -44,13 +45,24 @@ struct TabOverlayView: View {
                                 .zIndex(Double(index))
                             }
                         }
-                        .padding(.horizontal, config.hPadding)
+                        .padding(.horizontal, config.horizontalPadding)
                         .scrollTargetLayout()
                     }
                     .coordinateSpace(name: "scrollView")
                     .scrollTargetBehavior(TabSnapBehavior(cardWidth: config.cardWidth))
                     .scrollClipDisabled()
                     .scrollDisabled(isDeletingTab)
+                    .animation(
+                        TabRowMotion.animation(
+                            previousCount: shownTabCount,
+                            currentCount: tabManager.tabs.count,
+                            reduceMotion: reduceMotion
+                        ),
+                        value: tabManager.tabs.map(\.id)
+                    )
+                    .onChange(of: tabManager.tabs.count, initial: true) { _, count in
+                        shownTabCount = count
+                    }
                     .frame(height: config.cardHeight)
                     .onAppear {
                         proxy.scrollTo(tabManager.activeTabId, anchor: .center)
@@ -96,56 +108,21 @@ struct TabOverlayView: View {
                     }
                 }
 
-                Color.clear.frame(height: toolbarHeight)
+                Color.clear.frame(height: TabCardGeometry.toolbarHeight)
             }
         }
         .dynamicTypeSize(.xSmall ... .accessibility3)
-    }
-
-    fileprivate struct LayoutConfig {
-        let safeWidth: CGFloat
-        let safeHeight: CGFloat
-        let cardWidth: CGFloat
-        let cardHeight: CGFloat
-        let headerHeight: CGFloat
-        let hPadding: CGFloat
-    }
-
-    private func calculateLayout(in geo: GeometryProxy) -> LayoutConfig {
-        let safeWidth = safe(geo.size.width)
-        let safeHeight = safe(geo.size.height)
-        let toolbarYPosition = safe(safeHeight - toolbarHeight)
-        let desiredCardWidth = safe(safeWidth * scale)
-        let desiredCardHeight = safe(safeHeight * scale)
-        let maxCardHeight = safe(toolbarYPosition)
-        let cardHeight = safe(min(desiredCardHeight, maxCardHeight))
-        let cardWidth = safe(min(desiredCardWidth, safeWidth))
-        let headerHeight = safe((toolbarYPosition - cardHeight) / 2)
-        let hPadding = safe((safeWidth - cardWidth) / 2)
-
-        return LayoutConfig(
-            safeWidth: safeWidth,
-            safeHeight: safeHeight,
-            cardWidth: cardWidth,
-            cardHeight: cardHeight,
-            headerHeight: headerHeight,
-            hPadding: hPadding
-        )
-    }
-
-    private func safe(_ value: CGFloat) -> CGFloat {
-        guard value.isFinite else { return 0 }
-        return max(0, value)
     }
 }
 
 private struct TabCardWrapper: View {
     @ObservedObject var tab: Tab
-    let config: TabOverlayView.LayoutConfig
+    let config: TabCardGeometry
     @ObservedObject var tabManager: TabManager
     let hiddenTabId: UUID?
     let shrinkProgress: CGFloat
-    let onSelectTab: (UUID, CGPoint) -> Void
+    let onSelectTab: (UUID, TabCardGeometry.ZoomTarget) -> Void
+    let onLastTabSwipedAway: () -> Void
     @Binding var lastScrolledToId: UUID?
     @Binding var isDeletingTab: Bool
     let reduceMotion: Bool
@@ -156,27 +133,16 @@ private struct TabCardWrapper: View {
         GeometryReader { cardGeo in
             let cardFrame = cardGeo.frame(in: .named("scrollView"))
             let cardCenterX = cardFrame.midX
-            let containerCenterX = config.safeWidth / 2
+            let containerCenterX = config.screenSize.width / 2
 
             let displacement = cardCenterX - containerCenterX
 
             let safeCardWidth = max(1.0, config.cardWidth)
             let normalizedDelta = displacement / safeCardWidth
 
-            let cardScale: CGFloat =
-                (normalizedDelta >= 0
-                    ? min(1.04, 1.0 + (normalizedDelta * 0.02))
-                    : max(0.90, 1.0 + (normalizedDelta * 0.03)))
+            let cardScale = TabCardGeometry.cardScale(slotOffset: normalizedDelta)
 
-            let targetVisualDisplacement: CGFloat = {
-                if normalizedDelta >= 0 {
-                    return normalizedDelta * safeCardWidth * 0.90
-                } else {
-                    let maxLeftLimit = safeCardWidth * 0.55
-                    let stackCurve = 1.0 - exp(normalizedDelta * 1.2)
-                    return -maxLeftLimit * stackCurve
-                }
-            }()
+            let targetVisualDisplacement = config.visualDisplacement(slotOffset: normalizedDelta)
 
             let xOffset = targetVisualDisplacement - displacement
 
@@ -188,28 +154,25 @@ private struct TabCardWrapper: View {
                 return max(0, 1.0 - (absDelta - 1.0) * 0.25)
             }()
 
-            let headerOpacity = max(0, 1.0 - abs(normalizedDelta) * 2.5)
+            let headerOpacity = TabCardGeometry.headerTitleOpacity(slotOffset: normalizedDelta)
 
             let nominalFrame = cardGeo.frame(in: .global)
-            let visualCenter = CGPoint(
-                x: nominalFrame.midX + xOffset,
-                y: nominalFrame.midY
-            )
+            let visualFrame = TabCardGeometry.visualFrame(nominal: nominalFrame, scale: cardScale, xOffset: xOffset)
 
             TabCardItemView(
                 tab: tab,
                 headerOpacity: headerOpacity,
                 onClose: {
-                    withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.85)) {
-                        tabManager.closeTab(id: tab.id)
-                    }
+                    if tabManager.tabs.count == 1 { onLastTabSwipedAway() }
+                    tabManager.closeTab(id: tab.id)
                 },
                 onTap: {
                     lastScrolledToId = tab.id
                     DispatchQueue.main.async {
-                        onSelectTab(tab.id, visualCenter)
+                        onSelectTab(tab.id, .frame(visualFrame, slotOffset: normalizedDelta))
                     }
                 },
+                config: config,
                 isDeletingTab: $isDeletingTab,
                 reduceMotion: reduceMotion
             )
@@ -221,12 +184,7 @@ private struct TabCardWrapper: View {
         }
         .frame(width: config.cardWidth, height: config.cardHeight)
         .id(tab.id)
-        .transition(
-            .asymmetric(
-                insertion: .identity,
-                removal: .move(edge: .top).combined(with: .opacity)
-            )
-        )
+        .transition(.identity)
     }
 }
 
@@ -268,7 +226,12 @@ private struct VerticalSwipeDetector: UIViewRepresentable {
         func gestureRecognizer(
             _ gr: UIGestureRecognizer,
             shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
-        ) -> Bool { true }
+        ) -> Bool { !(other.view is UIScrollView) }
+
+        func gestureRecognizer(
+            _ gr: UIGestureRecognizer,
+            shouldBeRequiredToFailBy other: UIGestureRecognizer
+        ) -> Bool { other.view is UIScrollView }
 
         @objc func handle(_ pan: UIPanGestureRecognizer) {
             guard let view = pan.view else { return }
@@ -291,11 +254,10 @@ private struct TabCardItemView: View {
     var headerOpacity: CGFloat = 1
     var onClose: () -> Void
     var onTap: () -> Void
+    let config: TabCardGeometry
     @Binding var isDeletingTab: Bool
     let reduceMotion: Bool
-    @Environment(\.palette) private var palette
 
-    @ScaledMetric(relativeTo: .body) private var placeholderIconSize: CGFloat = 36
     @State private var dragOffset: CGFloat = 0
 
     var body: some View {
@@ -309,7 +271,7 @@ private struct TabCardItemView: View {
                 contrastBackground: tab.themeColor ?? .black
             )
             .padding(.horizontal, 10)
-            .frame(height: 36)
+            .frame(height: config.cardHeaderHeight)
 
             ZStack {
                 if let snapshot = tab.snapshot {
@@ -318,10 +280,7 @@ private struct TabCardItemView: View {
                         .scaledToFill()
                         .clipped()
                 } else {
-                    palette.uiElement
-                    Image(systemName: "globe")
-                        .font(.system(size: placeholderIconSize, weight: .thin))
-                        .foregroundStyle(palette.text.opacity(0.12))
+                    TabSnapshotPlaceholder()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -340,19 +299,29 @@ private struct TabCardItemView: View {
                 },
                 onEnded: { translation, velocity in
                     isDeletingTab = false
-                    if translation < -60 || velocity < -400 {
+                    let release = TabSwipeRelease(translation: translation, velocity: velocity, cardHeight: config.cardHeight)
+                    if release.closes {
                         Haptics.fire(.soft)
-                        withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.92)) {
-                            dragOffset = -1400
+                        let target = release.flyOffTarget(exitOffset: config.swipeExitOffset)
+                        let flyOff = Animation.interpolatingSpring(
+                            TabSwipeRelease.flyOffSpring,
+                            initialVelocity: release.relativeVelocity(toward: target)
+                        )
+                        withAnimation(reduceMotion ? nil : flyOff) {
+                            dragOffset = target
                         }
+                        let secondsUntilOffscreen = reduceMotion ? 0 : release.secondsUntilOffscreen(exitOffset: config.swipeExitOffset)
                         Task { @MainActor in
-                            try? await Task.sleep(for: .milliseconds(80))
-                            withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.88)) {
-                                onClose()
-                            }
+                            try? await Task.sleep(for: .seconds(secondsUntilOffscreen))
+                            onClose()
                         }
                     } else {
-                        withAnimation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.85)) {
+                        let settle = Animation.interpolatingSpring(
+                            duration: 0.3,
+                            bounce: 0,
+                            initialVelocity: release.relativeVelocity(toward: 0)
+                        )
+                        withAnimation(reduceMotion ? nil : settle) {
                             dragOffset = 0
                         }
                     }
@@ -363,6 +332,20 @@ private struct TabCardItemView: View {
         .onTapGesture {
             Haptics.fire(.selection)
             onTap()
+        }
+    }
+}
+
+struct TabSnapshotPlaceholder: View {
+    @Environment(\.palette) private var palette
+    @ScaledMetric(relativeTo: .body) private var iconSize: CGFloat = 36
+
+    var body: some View {
+        ZStack {
+            palette.uiElement
+            Image(systemName: "globe")
+                .font(.system(size: iconSize, weight: .thin))
+                .foregroundStyle(palette.text.opacity(0.12))
         }
     }
 }

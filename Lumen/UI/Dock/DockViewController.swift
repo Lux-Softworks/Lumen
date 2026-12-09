@@ -193,6 +193,7 @@ final class DockViewController: UIViewController, UIGestureRecognizerDelegate {
 
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         guard gestureRecognizer === panRecognizer else { return true }
+        if let inputs, inputs.isTabOverlayVisible, inputs.state == .collapsed { return false }
         let velocity = panRecognizer.velocity(in: rootView)
         return abs(velocity.y) > abs(velocity.x)
     }

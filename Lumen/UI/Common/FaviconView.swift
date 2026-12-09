@@ -67,6 +67,7 @@ struct TabHeaderLabel: View {
     let url: URL?
     var isIncognito: Bool = false
     var textOpacity: CGFloat = 1
+    var iconOpacity: CGFloat = 1
     var iconSize: CGFloat = 16
     var contrastBackground: UIColor?
 
@@ -75,6 +76,7 @@ struct TabHeaderLabel: View {
     var body: some View {
         HStack(spacing: 8) {
             FaviconView(url: url, size: iconSize, isIncognito: isIncognito)
+                .opacity(iconOpacity)
 
             Text(isIncognito ? "Incognito · \(visibleTitle)" : visibleTitle)
                 .font(.footnote.weight(.semibold))

@@ -9,4 +9,8 @@ enum TabViewState: Equatable {
     var isTransitioning: Bool {
         self == .shrinking || self == .expanding
     }
+
+    func dismissesKeyboardOnActiveTabChange(tabsRemaining: Int) -> Bool {
+        tabsRemaining > 0 && self != .shrunk
+    }
 }
