@@ -1,0 +1,23 @@
+exclude: '^(Lumen\.xcodeproj/|Lumen/App/Assets\.xcassets/|Lumen/Resources/disconnect-services\.json$)'
+repos:
+  - repo: local
+    hooks:
+      - id: swift-format
+        name: swift-format
+        language: system
+        entry: xcrun swift-format format --in-place --configuration .swift-format
+        types: [swift]
+  - repo: https://github.com/fishnos/format-hooks
+    rev: v0.3.0
+    hooks:
+      - id: ruff-check
+      - id: ruff-format
+      - id: python-spacing
+      - id: swift-spacing
+      - id: comment-pronouns
+      - id: comment-density
+      - id: clang-format
+      - id: prettier
+      - id: shfmt
+      - id: config-drift
+      - id: sync-config

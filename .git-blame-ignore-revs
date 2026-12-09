@@ -7,3 +7,6 @@
 
 # Repository-wide formatting for readability.
 2482fad242fe5e01d93346c63c0829fb7876aad3
+
+# Repository-wide formatting with swift-format, swift-spacing, Prettier, and shfmt.
+8fefccf0876698bf53beb88898ad0aafd4e78b12
