@@ -43,6 +43,7 @@ struct DockSequenceTests {
             start: DockFrame([.sheetVisibleHeight: 80, .dockAlpha: 0.4]),
             segments: [sheetSegment(to: 570, at: 0)]
         )
+
         #expect(untouched.finalFrame[.dockAlpha] == 0.4)
         #expect(untouched.finalFrame[.sheetVisibleHeight] == 570)
     }
@@ -54,6 +55,7 @@ struct DockSequenceTests {
             actions: [DockTimedAction(offset: 0.9, action: .submitSwap)],
             finalState: .search
         )
+
         #expect(timed.duration == 0.9)
     }
 
@@ -65,6 +67,7 @@ struct DockSequenceTests {
                 sheetSegment(to: 4, at: 1, curve: .instant)
             ]
         )
+
         #expect(stepped.frame(at: 0.5)[.sheetVisibleHeight] == 10)
         #expect(stepped.frame(at: 1)[.sheetVisibleHeight] == 4)
     }
@@ -74,16 +77,19 @@ struct DockSequenceTests {
             start: sheetFrame(0),
             segments: [sheetSegment(to: 100, at: 0), sheetSegment(to: 7, at: 0.1, curve: .instant)]
         )
+
         #expect(reset.frame(at: 0.1)[.sheetVisibleHeight] == 7)
         #expect(reset.frame(at: 5)[.sheetVisibleHeight] == 7)
     }
 
     @Test func retargetIsContinuousAtTheSwitchTime() {
         let original = sequence(start: sheetFrame(80), segments: [sheetSegment(to: 570, at: 0)])
+
         let next = sequence(
             start: sheetFrame(570),
             segments: [sheetSegment(to: 80, at: 0)]
         )
+
         let retargeted = original.retargeted(at: 0.2, with: next)
         let atSwitch = retargeted.frame(at: 0.2)[.sheetVisibleHeight]
         let originalAtSwitch = original.frame(at: 0.2)[.sheetVisibleHeight]
@@ -110,12 +116,14 @@ struct DockSequenceTests {
             actions: [],
             finalState: .search
         )
+
         let next = DockSequence(
             start: DockFrame([.sheetVisibleHeight: 570, .backdropAlpha: 0.25]),
             segments: [sheetSegment(to: 80, at: 0)],
             actions: [],
             finalState: .collapsed
         )
+
         let retargeted = original.retargeted(at: 0.1, with: next)
         #expect(retargeted.frame(at: 5)[.backdropAlpha] == 0.25)
     }
@@ -127,12 +135,14 @@ struct DockSequenceTests {
             actions: [DockTimedAction(offset: 0, action: .focusField)],
             finalState: .search
         )
+
         let next = DockSequence(
             start: sheetFrame(570),
             segments: [sheetSegment(to: 80, at: 0)],
             actions: [DockTimedAction(offset: 0.5, action: .unfocusField)],
             finalState: .collapsed
         )
+
         let retargeted = original.retargeted(at: 0.25, with: next)
         #expect(retargeted.actions == [DockTimedAction(offset: 0.75, action: .unfocusField)])
         #expect(retargeted.finalState == .collapsed)
@@ -154,6 +164,7 @@ struct DockSequenceTests {
             actions: [],
             finalState: .collapsed
         )
+
         let frozen = busy.pruned(before: elapsed)
         #expect(largestChannelDifference(frozen.frame(at: elapsed), busy.frame(at: elapsed)) < 1e-9)
         #expect(largestChannelDifference(frozen.frame(at: elapsed + 0.2), busy.frame(at: elapsed + 0.2)) < 1e-9)
@@ -165,6 +176,7 @@ struct DockSequenceTests {
             start: sheetFrame(80),
             segments: [sheetSegment(to: 570, at: 0), sheetSegment(to: 400, at: 0.1)]
         )
+
         let frozen = settled.pruned(before: 1)
         #expect(frozen.segments.isEmpty)
         #expect(frozen.start[.sheetVisibleHeight] == 400)
@@ -178,6 +190,7 @@ struct DockSequenceTests {
                 sheetSegment(to: 400, at: 0, curve: .iconFade)
             ]
         )
+
         #expect(mixed.pruned(before: 0.5).segments.count == 2)
     }
 
@@ -186,6 +199,7 @@ struct DockSequenceTests {
             start: sheetFrame(80),
             segments: [sheetSegment(to: 570, at: 5), sheetSegment(to: 3, at: 0, curve: .instant)]
         )
+
         let frozen = reset.pruned(before: 1)
         #expect(frozen.segments.isEmpty)
         #expect(frozen.start[.sheetVisibleHeight] == 3)
@@ -198,17 +212,21 @@ struct DockSequenceTests {
             actions: [DockTimedAction(offset: 0.1, action: .focusField)],
             finalState: .search
         )
+
         #expect(acting.pruned(before: 5).actions == acting.actions)
     }
 
     @Test func buildingTheSameSequenceTwiceIsEqual() {
         let collapsed = DockLayout.frame(for: .collapsed, geometry: Self.phoneGeometry, carryingCoverFrom: nil)
+
         let first = DockTimeline.transition(
             from: collapsed, fromState: .collapsed, to: .search, geometry: Self.phoneGeometry, reduceMotion: false
         )
+
         let second = DockTimeline.transition(
             from: collapsed, fromState: .collapsed, to: .search, geometry: Self.phoneGeometry, reduceMotion: false
         )
+
         #expect(first == second)
     }
 }
@@ -301,13 +319,17 @@ struct DockSequenceReplacementTests {
     }
 
     @Test func instantReplacementPinsTheChannelFromTheHandoff() {
-        let replaced = twoStepSheetSequence.replacingMotion(of: .sheetVisibleHeight, from: 0.2, to: 300, curve: .instant)
+        let replaced = twoStepSheetSequence.replacingMotion(
+            of: .sheetVisibleHeight, from: 0.2, to: 300, curve: .instant)
+
         #expect(replaced.frame(at: 0.2)[.sheetVisibleHeight] == 300)
         #expect(replaced.frame(at: 0.9)[.sheetVisibleHeight] == 300)
     }
 
     @Test func pruningAfterAnInstantReplacementStartsFromThePinnedValue() {
-        let replaced = twoStepSheetSequence.replacingMotion(of: .sheetVisibleHeight, from: 0.2, to: 300, curve: .instant)
+        let replaced = twoStepSheetSequence.replacingMotion(
+            of: .sheetVisibleHeight, from: 0.2, to: 300, curve: .instant)
+
         #expect(replaced.pruned(before: 0.3).frame(at: 0.3)[.sheetVisibleHeight] == 300)
     }
 
@@ -319,6 +341,7 @@ struct DockSequenceReplacementTests {
                 DockSegment(channel: .pillProgress, start: 0, target: 1, curve: .sheet)
             ]
         )
+
         let replaced = original.replacingMotion(of: .sheetVisibleHeight, from: 0.1, to: 570, curve: .instant)
         #expect(replaced.frame(at: 0.3)[.pillProgress] == original.frame(at: 0.3)[.pillProgress])
     }
@@ -330,6 +353,7 @@ struct DockSequenceReplacementTests {
             actions: [DockTimedAction(offset: 0.3, action: .focusField)],
             finalState: .search
         )
+
         let replaced = original.replacingMotion(of: .sheetVisibleHeight, from: 0.1, to: 570, curve: .sheet)
         #expect(replaced.actions == original.actions)
         #expect(replaced.finalState == .search)

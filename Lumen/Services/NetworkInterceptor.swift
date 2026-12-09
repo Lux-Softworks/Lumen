@@ -22,6 +22,7 @@ final class NetworkInterceptor: NSObject, WKNavigationDelegate {
 
     private func appendRequest(_ request: InterceptedRequest) {
         requestLog.append(request)
+
         if requestLog.count > Self.requestLogCap {
             requestLog.removeFirst(requestLog.count - Self.requestLogCap)
         }
@@ -58,7 +59,6 @@ final class NetworkInterceptor: NSObject, WKNavigationDelegate {
         guard pageBlocksTrackers, let trackerBlockList, let committedPageURL else { return }
 
         let found = trackerBlockList.blockedTrackerHosts(in: urls, pageURL: committedPageURL)
-
         guard !found.isSubset(of: blockedTrackerHosts) else { return }
 
         blockedTrackerHosts.formUnion(found)
@@ -80,12 +80,14 @@ final class NetworkInterceptor: NSObject, WKNavigationDelegate {
     ) {
         guard let url = navigationAction.request.url else {
             decisionHandler(.cancel, preferences)
+
             return
         }
 
         if blockedFingerprintingScripts.contains(url) {
             logger.warning("Blocking fingerprinting script: \(url.absoluteString, privacy: .private)")
             decisionHandler(.cancel, preferences)
+
             return
         }
 
@@ -95,7 +97,6 @@ final class NetworkInterceptor: NSObject, WKNavigationDelegate {
                 navigationAction.navigationType == .linkActivated
                 || navigationAction.navigationType == .formSubmitted
             let isMainFrame = navigationAction.targetFrame?.isMainFrame ?? false
-
             if isUserInitiated && isMainFrame {
                 logger.info("Forwarding marketplace-kit handoff to WebKit/MarketplaceKit")
                 decisionHandler(.allow, preferences)
@@ -110,26 +111,29 @@ final class NetworkInterceptor: NSObject, WKNavigationDelegate {
         if navigationAction.navigationType == .linkActivated
             || navigationAction.navigationType == .formSubmitted
             || navigationAction.navigationType == .other
-                && navigationAction.targetFrame?.isMainFrame == true {
+                && navigationAction.targetFrame?.isMainFrame == true
+        {
             if scheme == "http" || scheme == "https" {
                 currentPageURL = url
             }
         }
 
         if navigationAction.navigationType == .backForward,
-            navigationAction.targetFrame?.isMainFrame == true {
+            navigationAction.targetFrame?.isMainFrame == true
+        {
             Task { @MainActor in Haptics.fire(.soft) }
         }
 
         let action = HTTPSUpgradeLogic.decidePolicy(for: url, httpsOnly: httpsOnly)
-
         switch action {
         case .upgrade(let httpsURL):
             logger.info(
                 "HTTPS upgrade: \(url.absoluteString, privacy: .private) → \(httpsURL.absoluteString, privacy: .private)"
             )
+
             webView.load(URLRequest(url: httpsURL))
             decisionHandler(.cancel, preferences)
+
             return
 
         case .cancel:
@@ -138,9 +142,11 @@ final class NetworkInterceptor: NSObject, WKNavigationDelegate {
                 policy: nativeAppsPolicyProvider(),
                 isUserInitiated: navigationAction.navigationType == .linkActivated
             )
+
             handOffToApp(url, launch: launch)
             logger.warning("Blocking request with unauthorized scheme: \(scheme ?? "none", privacy: .public)")
             decisionHandler(.cancel, preferences)
+
             return
 
         case .allow:
@@ -159,7 +165,6 @@ final class NetworkInterceptor: NSObject, WKNavigationDelegate {
 
             appendRequest(request)
             let threats = detector.analyze(request)
-
             if !threats.isEmpty {
                 logger.warning(
                     "\(threats.count, privacy: .public) threat(s) on \(url.host ?? "unknown", privacy: .private)")
@@ -168,6 +173,7 @@ final class NetworkInterceptor: NSObject, WKNavigationDelegate {
             guard navigationAction.targetFrame?.isMainFrame == true else {
                 recordResourceURLs([url])
                 decisionHandler(.allow, preferences)
+
                 return
             }
 
@@ -189,7 +195,6 @@ final class NetworkInterceptor: NSObject, WKNavigationDelegate {
 
         Task { [weak self, weak webView] in
             let compiled = await ContentBlockingRules.shared.compiled()
-
             if let compiled, let webView {
                 ContentBlockingRules.apply(
                     compiled,
@@ -197,6 +202,7 @@ final class NetworkInterceptor: NSObject, WKNavigationDelegate {
                     blocksTrackers: policy.blocksThirdPartyCookies,
                     upgradesMixedContent: policy.limitsNavigationToHTTPS
                 )
+
                 self?.trackerBlockList = compiled.blockList
             }
 
@@ -226,10 +232,12 @@ final class NetworkInterceptor: NSObject, WKNavigationDelegate {
         await withCheckedContinuation { continuation in
             guard let top = topViewController() else {
                 continuation.resume(returning: false)
+
                 return
             }
 
             let scheme = url.scheme ?? ""
+
             let alert = UIAlertController(
                 title: "Open in another app?",
                 message: "This page wants to open a \(scheme): link outside Lumen.",
@@ -240,10 +248,12 @@ final class NetworkInterceptor: NSObject, WKNavigationDelegate {
                 UIAlertAction(title: "Cancel", style: .cancel) { _ in
                     continuation.resume(returning: false)
                 })
+
             alert.addAction(
                 UIAlertAction(title: "Open", style: .default) { _ in
                     continuation.resume(returning: true)
                 })
+
             top.present(alert, animated: true)
         }
     }
@@ -253,7 +263,8 @@ final class NetworkInterceptor: NSObject, WKNavigationDelegate {
         decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void
     ) {
         if let response = navigationResponse.response as? HTTPURLResponse,
-            let url = response.url {
+            let url = response.url
+        {
             let contentType = response.value(forHTTPHeaderField: "Content-Type") ?? ""
 
             if navigationResponse.isForMainFrame {
@@ -285,6 +296,7 @@ final class NetworkInterceptor: NSObject, WKNavigationDelegate {
                 || DownloadHandler.shouldDownload(response: navigationResponse.response)
             if shouldDownload {
                 decisionHandler(.download)
+
                 return
             }
         }
@@ -308,15 +320,16 @@ final class NetworkInterceptor: NSObject, WKNavigationDelegate {
         completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
     ) {
         let method = challenge.protectionSpace.authenticationMethod
-
         if method == NSURLAuthenticationMethodServerTrust {
             completionHandler(.performDefaultHandling, nil)
+
             return
         }
 
         if method == NSURLAuthenticationMethodHTTPBasic
             || method == NSURLAuthenticationMethodHTTPDigest
-            || method == NSURLAuthenticationMethodNTLM {
+            || method == NSURLAuthenticationMethodNTLM
+        {
             Task { @MainActor in
                 let credential = await Self.promptForCredential(
                     host: challenge.protectionSpace.host,
@@ -328,6 +341,7 @@ final class NetworkInterceptor: NSObject, WKNavigationDelegate {
                     completionHandler(.cancelAuthenticationChallenge, nil)
                 }
             }
+
             return
         }
 
@@ -339,6 +353,7 @@ final class NetworkInterceptor: NSObject, WKNavigationDelegate {
         await withCheckedContinuation { continuation in
             guard let top = topViewController() else {
                 continuation.resume(returning: nil)
+
                 return
             }
 
@@ -351,10 +366,12 @@ final class NetworkInterceptor: NSObject, WKNavigationDelegate {
                 $0.placeholder = "Password"
                 $0.isSecureTextEntry = true
             }
+
             alert.addAction(
                 UIAlertAction(title: "Cancel", style: .cancel) { _ in
                     continuation.resume(returning: nil)
                 })
+
             alert.addAction(
                 UIAlertAction(title: "Sign In", style: .default) { _ in
                     let fields = alert.textFields ?? []
@@ -363,6 +380,7 @@ final class NetworkInterceptor: NSObject, WKNavigationDelegate {
                     let credential = URLCredential(user: user, password: password, persistence: .forSession)
                     continuation.resume(returning: credential)
                 })
+
             top.present(alert, animated: true)
         }
     }
@@ -385,6 +403,7 @@ final class NetworkInterceptor: NSObject, WKNavigationDelegate {
 
         var top = root
         while let presented = top.presentedViewController { top = presented }
+
         return top
     }
 
@@ -404,6 +423,7 @@ final class NetworkInterceptor: NSObject, WKNavigationDelegate {
             currentPageURL = url
             let threatCount = detectedThreats.count
             let requestCount = requestLog.count
+
             logger.info(
                 "Page loaded: \(url.host ?? "unknown", privacy: .private) | \(requestCount, privacy: .public) requests | \(threatCount, privacy: .public) threats detected"
             )
@@ -412,6 +432,7 @@ final class NetworkInterceptor: NSObject, WKNavigationDelegate {
                 logThreatSummary()
             }
         }
+
         onDidFinishLoad?(webView)
     }
 
@@ -420,6 +441,7 @@ final class NetworkInterceptor: NSObject, WKNavigationDelegate {
         withError error: Error
     ) {
         logger.error("Navigation failed: \(error.localizedDescription, privacy: .private)")
+
         if (error as NSError).code != NSURLErrorCancelled {
             Task { @MainActor in Haptics.fire(.error) }
         }
@@ -454,6 +476,7 @@ final class NetworkInterceptor: NSObject, WKNavigationDelegate {
         }
 
         var haystack = url.path.lowercased()
+
         if let query = url.query {
             haystack.append("?")
             haystack.append(query.lowercased())
@@ -500,16 +523,21 @@ final class NetworkInterceptor: NSObject, WKNavigationDelegate {
         let now = Date()
         var events = fingerprintEventsByScript[scriptUrl, default: []]
         var dropCount = 0
+
         for event in events {
             if now.timeIntervalSince(event) < Self.fingerprintBlockWindow { break }
+
             dropCount += 1
         }
+
         if dropCount > 0 { events.removeFirst(dropCount) }
+
         events.append(now)
         fingerprintEventsByScript[scriptUrl] = events
 
         if events.count >= Self.fingerprintBlockThreshold,
-            !blockedFingerprintingScripts.contains(scriptUrl) {
+            !blockedFingerprintingScripts.contains(scriptUrl)
+        {
             blockedFingerprintingScripts.insert(scriptUrl)
             logger.warning("Blocked fingerprinter: \(scriptUrl.absoluteString, privacy: .private)")
             neutralizeFingerprinting(in: webView)
@@ -518,6 +546,7 @@ final class NetworkInterceptor: NSObject, WKNavigationDelegate {
 
     private func neutralizeFingerprinting(in webView: WKWebView?) {
         guard let webView else { return }
+
         let js = """
                 (function() {
                     try { HTMLCanvasElement.prototype.toDataURL = function() { return 'data:,'; }; } catch(_) {}

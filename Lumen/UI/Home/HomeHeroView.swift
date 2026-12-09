@@ -36,7 +36,9 @@ struct HomeHeroView: View {
         .onAppear {
             currentTagline = Self.pickTagline(at: Date())
             hasAppeared = true
+
             guard !reduceMotion else { return }
+
             isBreathing = true
         }
         .onDisappear {
@@ -102,6 +104,7 @@ struct HomeHeroView: View {
     static func pickTagline(at date: Date) -> String {
         let hour = Calendar.current.component(.hour, from: date)
         let bucket = TimeBucket.forHour(hour)
+
         return bucket.pool.randomElement() ?? ""
     }
 }

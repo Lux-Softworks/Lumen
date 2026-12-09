@@ -18,6 +18,7 @@ nonisolated enum DockVoiceOver {
 
     static func focus(from previous: DockState, to next: DockState) -> DockVoiceOverFocus? {
         guard next != previous, isModal(previous) || isModal(next) else { return nil }
+
         switch next {
         case .search:
             return .searchField

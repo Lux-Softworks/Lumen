@@ -14,6 +14,7 @@ struct AmbientPalette: Equatable {
                 glow: palette.accent
             )
         }
+
         guard let themeColor else {
             return AmbientPalette(
                 tint: palette.accent,
@@ -21,16 +22,20 @@ struct AmbientPalette: Equatable {
                 glow: palette.accent
             )
         }
+
         let ui = UIColor(themeColor)
         var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         guard ui.getHue(&h, saturation: &s, brightness: &b, alpha: &a) else {
             return AmbientPalette(tint: themeColor, shadow: themeColor, glow: themeColor)
         }
+
         let clampedS = min(s, PremiumTokens.ambientSaturationCeiling)
+
         let clampedB = max(
             min(b, PremiumTokens.ambientBrightnessCeiling),
             PremiumTokens.ambientBrightnessFloor
         )
+
         let glowS = max(s, PremiumTokens.glowSaturationFloor)
 
         let shadow = Color(
@@ -39,12 +44,14 @@ struct AmbientPalette: Equatable {
             brightness: Double(clampedB),
             opacity: 1
         )
+
         let glow = Color(
             hue: Double(h),
             saturation: Double(glowS),
             brightness: Double(b),
             opacity: 1
         )
+
         return AmbientPalette(tint: themeColor, shadow: shadow, glow: glow)
     }
 }

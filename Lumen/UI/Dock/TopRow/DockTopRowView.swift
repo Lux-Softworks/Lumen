@@ -50,9 +50,11 @@ final class DockTopRowView: UIView {
         CATransaction.setDisableActions(true)
         place(pill, in: openBounds)
         pill.layout(openWidth: openWidth)
+
         for view in [searchRowClip] + offsetViews {
             place(view, in: openBounds)
         }
+
         placeLeadingAnchored(leadingSlot, in: frames.leadingSlot)
         place(fieldContainer, in: frames.fieldContainer)
         place(searchField, in: fieldContainer.bounds)
@@ -60,10 +62,12 @@ final class DockTopRowView: UIView {
         trailingCluster.layout(magGlassSize: CGFloat(geometry.magGlassSize))
         place(magGlass, in: frames.magGlass)
         layoutFieldMask(frames: frames)
+
         magGlass.preferredSymbolConfiguration = UIImage.SymbolConfiguration(
             pointSize: CGFloat(geometry.magGlassSize),
             weight: .bold
         )
+
         CATransaction.commit()
     }
 
@@ -96,10 +100,13 @@ final class DockTopRowView: UIView {
             fieldFadeOffset.transform = .identity
             searchField.editingTrailingInset = max(fieldContainer.bounds.width - editingFieldWidth, 0)
         }
+
         guard animatesIncognito else {
             UIView.performWithoutAnimation(changes)
+
             return
         }
+
         UIView.performWithoutAnimation { [fieldFadeOffset] in
             fieldFadeOffset.transform = CGAffineTransform(translationX: fadeOffset, y: 0)
         }
@@ -123,7 +130,9 @@ final class DockTopRowView: UIView {
             .trailingContentInset: [.boundsOriginX(of: trailingInsetOffset.layer)],
             .magGlassAlpha: [.opacity(of: magGlass.layer)]
         ]
+
         let childTargets = [pill.layerTargets(), leadingSlot.layerTargets(), trailingCluster.layerTargets()]
+
         return childTargets.reduce(targets) { merged, added in
             merged.merging(added) { rowTargets, addedTargets in rowTargets + addedTargets }
         }
@@ -132,11 +141,13 @@ final class DockTopRowView: UIView {
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         guard isSearchRowInteractive, isUserInteractionEnabled, !isHidden else { return nil }
         guard displayedBoundsContain(point, of: searchRowClip) else { return nil }
+
         for slot in [trailingCluster, leadingSlot] as [UIView] {
             if let hit = slot.hitTest(displayedPoint(point, in: slot), with: event), hit !== slot {
                 return hit
             }
         }
+
         return fieldContainer.hitTest(displayedPoint(point, in: fieldContainer), with: event) ?? self
     }
 
@@ -157,9 +168,11 @@ final class DockTopRowView: UIView {
         searchRowClip.layer.cornerCurve = .circular
         searchRowClip.layer.masksToBounds = true
         searchRowClip.layer.opacity = 0
+
         for view in offsetViews + [leadingSlot, fieldContainer, trailingCluster] as [UIView] {
             view.backgroundColor = .clear
         }
+
         leadingRiderOffset.addSubview(leadingSlot)
         fieldContainer.addSubview(searchField)
         fieldSlotPaddingOffset.addSubview(fieldContainer)
@@ -194,7 +207,11 @@ final class DockTopRowView: UIView {
         let solid = frames.fieldSolidMask
         place(fieldMask, in: maskBounds)
         place(fieldFadeOffset, in: maskBounds)
-        place(fieldSolidMask, in: CGRect(x: solid.minX - solid.width, y: solid.minY, width: 2 * solid.width, height: solid.height))
+
+        place(
+            fieldSolidMask,
+            in: CGRect(x: solid.minX - solid.width, y: solid.minY, width: 2 * solid.width, height: solid.height))
+
         place(fieldFadeMask, in: frames.fieldFadeMask)
     }
 
@@ -212,6 +229,7 @@ final class DockTopRowView: UIView {
         guard let rowPresentation = layer.presentation(), let viewPresentation = view.layer.presentation() else {
             return view.convert(point, from: self)
         }
+
         return viewPresentation.convert(point, from: rowPresentation)
     }
 
@@ -219,6 +237,7 @@ final class DockTopRowView: UIView {
         guard let rowPresentation = layer.presentation(), let viewPresentation = view.layer.presentation() else {
             return view.bounds.contains(view.convert(point, from: self))
         }
+
         return viewPresentation.bounds.contains(viewPresentation.convert(point, from: rowPresentation))
     }
 }
@@ -230,7 +249,9 @@ private final class DockFadeMaskView: UIView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
+
         guard let gradient = layer as? CAGradientLayer else { return }
+
         gradient.colors = [UIColor.black.cgColor, UIColor.clear.cgColor]
         gradient.startPoint = CGPoint(x: 0, y: 0.5)
         gradient.endPoint = CGPoint(x: 1, y: 0.5)

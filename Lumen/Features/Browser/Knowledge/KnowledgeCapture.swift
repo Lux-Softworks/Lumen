@@ -32,6 +32,7 @@ final class KnowledgeCaptureService: ObservableObject {
 
     func cancelBackgroundTasks() {
         for task in backgroundTasks { task.cancel() }
+
         backgroundTasks.removeAll()
     }
 
@@ -48,6 +49,7 @@ final class KnowledgeCaptureService: ObservableObject {
             triggered: true,
             isUpdate: false
         )
+
         await capture(payload: payload, webView: webView, force: true)
     }
 
@@ -59,6 +61,7 @@ final class KnowledgeCaptureService: ObservableObject {
         guard !BrowserEngine.isIncognito(webView) else { return }
 
         await Self.waitForDOMReady(webView: webView)
+
         guard webView.window != nil else { return }
 
         let html: String?
@@ -68,6 +71,7 @@ final class KnowledgeCaptureService: ObservableObject {
             KnowledgeLogger.capture.error(
                 "outerHTML failed: \(String(describing: error), privacy: .private)"
             )
+
             return
         }
 
@@ -76,7 +80,6 @@ final class KnowledgeCaptureService: ObservableObject {
 
         let url = webView.url
         let extractor = PageContentExtractor()
-
         guard let extractedContent = try? await extractor.extractContent(from: html, baseURL: url) else {
             return
         }
@@ -86,7 +89,6 @@ final class KnowledgeCaptureService: ObservableObject {
         let wordCount = PageContent.countWords(in: extractedContent.content)
 
         let quality = CaptureQuality.evaluate(url: payload.url, domain: domain)
-
         guard quality.shouldCapturePage else { return }
         guard webView.window != nil else { return }
 
@@ -94,6 +96,7 @@ final class KnowledgeCaptureService: ObservableObject {
             title: extractedContent.title,
             content: extractedContent.content
         )
+
         guard webView.window != nil else { return }
 
         var resolvedTopicID: String?
@@ -116,12 +119,12 @@ final class KnowledgeCaptureService: ObservableObject {
 
         do {
             var newlyCreatedWebsiteID: String?
-
             if var website = try await KnowledgeStorage.shared.fetchWebsite(domain: domain) {
                 website.lastVisit = Date()
 
                 if let meta = extractedContent.siteName?.trimmingCharacters(in: .whitespacesAndNewlines),
-                    !meta.isEmpty {
+                    !meta.isEmpty
+                {
                     website.displayName = meta
                 } else if website.displayName.isEmpty || website.displayName == domain {
                     website.displayName = DomainNameFormatter.format(host: domain)
@@ -162,6 +165,7 @@ final class KnowledgeCaptureService: ObservableObject {
                 readingTime: payload.readingTime,
                 scrollDepth: payload.scrollDepth
             )
+
             let pageID = saveResult.pageID
 
             if let resolvedTopicID {
@@ -170,6 +174,7 @@ final class KnowledgeCaptureService: ObservableObject {
             }
 
             captureToken &+= 1
+
             NotificationCenter.default.post(
                 name: .knowledgeCaptured,
                 object: nil,
@@ -208,18 +213,23 @@ final class KnowledgeCaptureService: ObservableObject {
         provisionalTopicName: String?
     ) async {
         guard await isStillActiveAfterYield() else { return }
+
         await savePageEmbedding(pageID: pageID, content: extracted.content)
 
         guard await isStillActiveAfterYield() else { return }
+
         await saveEntities(pageID: pageID, content: extracted.content)
 
         guard await isStillActiveAfterYield() else { return }
+
         await saveChunks(pageID: pageID, content: extracted.content)
 
         guard await isStillActiveAfterYield() else { return }
+
         let summary = await summarizePage(pageID: pageID, extracted: extracted)
 
         guard await isStillActiveAfterYield() else { return }
+
         await refineTopic(
             pageID: pageID,
             summary: summary,
@@ -228,11 +238,13 @@ final class KnowledgeCaptureService: ObservableObject {
         )
 
         guard await isStillActiveAfterYield() else { return }
+
         if let siteID = newlyCreatedWebsiteID {
             await summarizeWebsite(siteID: siteID, extracted: extracted)
         }
 
         guard !Task.isCancelled else { return }
+
         await MainActor.run {
             NotificationCenter.default.post(
                 name: .knowledgeCaptured,
@@ -244,22 +256,26 @@ final class KnowledgeCaptureService: ObservableObject {
 
     private static func isStillActiveAfterYield() async -> Bool {
         await Task.yield()
+
         return !Task.isCancelled
     }
 
     private static func savePageEmbedding(pageID: String, content: String) async {
         if Task.isCancelled { return }
         guard let embedding = await EmbeddingService.shared.generateEmbedding(for: content) else { return }
+
         try? await KnowledgeStorage.shared.saveEmbedding(pageID: pageID, vector: embedding)
     }
 
     private static func saveEntities(pageID: String, content: String) async {
         if Task.isCancelled { return }
+
         try? await KnowledgeStorage.shared.saveEntities(pageID: pageID, content: content)
     }
 
     private static func saveChunks(pageID: String, content: String) async {
         if Task.isCancelled { return }
+
         let annotations = (try? await KnowledgeStorage.shared.fetchAnnotations(pageID: pageID)) ?? []
 
         await KnowledgeStorage.shared.saveChunkedEmbeddings(
@@ -271,6 +287,7 @@ final class KnowledgeCaptureService: ObservableObject {
 
     private static func summarizePage(pageID: String, extracted: ExtractedContent) async -> String {
         if Task.isCancelled { return "" }
+
         let summary = await KnowledgeClassifier.summarize(
             content: extracted.content,
             title: extracted.title
@@ -278,6 +295,7 @@ final class KnowledgeCaptureService: ObservableObject {
         guard !summary.isEmpty else { return "" }
 
         try? await KnowledgeStorage.shared.updatePageSummary(pageID: pageID, summary: summary)
+
         return summary
     }
 
@@ -303,6 +321,7 @@ final class KnowledgeCaptureService: ObservableObject {
                     color: TopicColorPalette.hex(for: pick)
                 )
             }
+
             try await KnowledgeStorage.shared.updatePageTopic(pageID: pageID, topicID: topicID)
             try await KnowledgeStorage.shared.recomputeWebsiteTopic(forPageID: pageID)
         } catch {
@@ -314,6 +333,7 @@ final class KnowledgeCaptureService: ObservableObject {
 
     private static func summarizeWebsite(siteID: String, extracted: ExtractedContent) async {
         if Task.isCancelled { return }
+
         let summary = await KnowledgeClassifier.summarizeWebsite(
             content: extracted.content,
             title: extracted.title
@@ -332,24 +352,29 @@ final class KnowledgeCaptureService: ObservableObject {
         for _ in 0..<maxAttempts {
             let state = try? await webView.evaluateJavaScript("document.readyState") as? String
             if state == "complete" { break }
+
             try? await Task.sleep(nanoseconds: 150_000_000)
         }
+
         try? await Task.sleep(nanoseconds: 200_000_000)
     }
 
     private static func resolveSiteName(extracted: ExtractedContent, domain: String) -> String? {
         if let meta = extracted.siteName?.trimmingCharacters(in: .whitespacesAndNewlines),
-            !meta.isEmpty {
+            !meta.isEmpty
+        {
             return meta
         }
 
         let formatted = DomainNameFormatter.format(host: domain)
+
         return formatted.isEmpty ? nil : formatted
     }
 
     func handleUpdateSignal(_ payload: ReadingSignalPayload, webView: WKWebView?) async {
         guard BrowserSettings.shared.collectKnowledge else { return }
         guard let webView, !BrowserEngine.isIncognito(webView) else { return }
+
         do {
             try await KnowledgeStorage.shared.updatePageEngagement(
                 url: payload.url,

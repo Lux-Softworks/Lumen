@@ -42,6 +42,7 @@ struct KnowledgeCaptureIndicator: View {
         .onReceive(NotificationCenter.default.publisher(for: .knowledgeCaptured)) { note in
             let userInfo = note.userInfo ?? [:]
             if (userInfo["stage"] as? String) == "enrichment" { return }
+
             let isUpdate = (userInfo["isUpdate"] as? Bool) ?? false
             label = isUpdate ? "Knowledge updated" : "Knowledge initiated"
             showPill()
@@ -55,6 +56,7 @@ struct KnowledgeCaptureIndicator: View {
 
         hideTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: visibleDurationMs * 1_000_000)
+
             guard !Task.isCancelled else { return }
 
             isVisible = false

@@ -89,6 +89,7 @@ final class DockSurfaceView: UIView {
         if palette.isIncognito {
             return UIColor(palette.background).withAlphaComponent(incognitoTintOpacity)
         }
+
         return UIColor { traits in
             traits.userInterfaceStyle == .dark
                 ? UIColor.black.withAlphaComponent(darkTintOpacity)

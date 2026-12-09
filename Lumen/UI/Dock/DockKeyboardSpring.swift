@@ -19,10 +19,11 @@ enum DockKeyboardSpring {
     static func measure(from notification: Notification, in host: UIView) -> DockCurve? {
         let userInfo = notification.userInfo
         guard let duration = userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double,
-              duration > 0,
-              let curveRawValue = userInfo?[UIResponder.keyboardAnimationCurveUserInfoKey] as? Int,
-              let spring = probeSpring(in: host, duration: duration, curveRawValue: curveRawValue)
+            duration > 0,
+            let curveRawValue = userInfo?[UIResponder.keyboardAnimationCurveUserInfoKey] as? Int,
+            let spring = probeSpring(in: host, duration: duration, curveRawValue: curveRawValue)
         else { return nil }
+
         return curve(from: spring)
     }
 
@@ -37,20 +38,24 @@ enum DockKeyboardSpring {
         }
         let spring = probe.layer.animation(forKey: "position") as? CASpringAnimation
         probe.layer.removeAllAnimations()
+
         guard let spring, spring.mass > 0, spring.stiffness > 0, spring.damping >= 0 else {
             logger.info("keyboard spring unavailable for curve \(curveRawValue, privacy: .public)")
+
             return nil
         }
+
         return spring
     }
 
     private static func curve(from spring: CASpringAnimation) -> DockCurve {
-        .physicalSpring(DockSpring(
-            mass: Double(spring.mass),
-            stiffness: Double(spring.stiffness),
-            damping: Double(spring.damping),
-            initialVelocity: Double(spring.initialVelocity),
-            duration: Double(spring.settlingDuration)
-        ))
+        .physicalSpring(
+            DockSpring(
+                mass: Double(spring.mass),
+                stiffness: Double(spring.stiffness),
+                damping: Double(spring.damping),
+                initialVelocity: Double(spring.initialVelocity),
+                duration: Double(spring.settlingDuration)
+            ))
     }
 }

@@ -56,6 +56,7 @@ struct DockCollapsedControls: View {
             LongPressGesture(minimumDuration: 0.4)
                 .onEnded { _ in
                     guard let handler = callbacks.onTabsLongPress else { return }
+
                     Haptics.fire(.rigid)
                     handler()
                 }

@@ -16,11 +16,13 @@ struct IncognitoGatingTests {
 
     @Test func configurationCopyDropsAssociatedFlag() {
         let webView = BrowserEngine.makeWebView(policy: PrivacyPolicy(), isIncognito: true)
+
         let flagOnConfigCopy =
             objc_getAssociatedObject(
                 webView.configuration,
                 &WebViewAssociatedKeys.incognitoFlagKey
             ) as? Bool ?? false
+
         #expect(!flagOnConfigCopy)
     }
 }

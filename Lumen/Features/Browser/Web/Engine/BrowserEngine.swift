@@ -38,6 +38,7 @@ enum BrowserEngine {
             injectionTime: .atDocumentStart,
             forMainFrameOnly: true
         )
+
         config.userContentController.addUserScript(insetStartScript)
 
         let insetEndScript = WKUserScript(
@@ -45,6 +46,7 @@ enum BrowserEngine {
             injectionTime: .atDocumentEnd,
             forMainFrameOnly: true
         )
+
         config.userContentController.addUserScript(insetEndScript)
 
         let fingerprintingScript = WKUserScript(
@@ -97,6 +99,7 @@ enum BrowserEngine {
             injectionTime: .atDocumentStart,
             forMainFrameOnly: false
         )
+
         config.userContentController.addUserScript(fingerprintingScript)
 
         let fingerprintMessageHandler = FingerprintMessageHandler()
@@ -111,15 +114,18 @@ enum BrowserEngine {
             injectionTime: .atDocumentEnd,
             forMainFrameOnly: false
         )
+
         config.userContentController.addUserScript(trackerScanScript)
         config.userContentController.add(TrackerScanMessageHandler(), name: TrackerScanScript.handlerName)
 
         let readingSignalConfig = ReadingSignalConfig.default
+
         let readingSignalScript = WKUserScript(
             source: ReadingSignalScript.makeScript(config: readingSignalConfig),
             injectionTime: .atDocumentEnd,
             forMainFrameOnly: true
         )
+
         config.userContentController.addUserScript(readingSignalScript)
 
         let readingSignalHandler = ReadingSignalHandler(config: readingSignalConfig)
@@ -127,6 +133,7 @@ enum BrowserEngine {
             Task { [weak webView] in
                 guard let webView else { return }
                 guard webView.window != nil else { return }
+
                 await KnowledgeCaptureService.shared.handleSignal(payload, webView: webView)
             }
         }
@@ -146,6 +153,7 @@ enum BrowserEngine {
             injectionTime: .atDocumentEnd,
             forMainFrameOnly: true
         )
+
         config.userContentController.addUserScript(annotationCaptureScript)
 
         let annotationHandler = AnnotationHandler()
@@ -209,14 +217,17 @@ enum BrowserEngine {
         }
 
         let detector = ThreatDetector()
+
         let interceptor = NetworkInterceptor(
             detector: detector, httpsOnly: policy.limitsNavigationToHTTPS)
+
         interceptor.onDidFinishLoad = { wv in
             AnnotationHandler.applyAll(webView: wv)
         }
 
         let uiDelegate = BrowserUIDelegate()
         webView.uiDelegate = uiDelegate
+
         objc_setAssociatedObject(
             webView, &WebViewAssociatedKeys.uiDelegateKey, uiDelegate,
             .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
@@ -236,8 +247,10 @@ enum BrowserEngine {
         }
 
         if let handler = objc_getAssociatedObject(
-            webView.configuration, &WebViewAssociatedKeys.fingerprintHandlerKey) as? FingerprintMessageHandler {
+            webView.configuration, &WebViewAssociatedKeys.fingerprintHandlerKey) as? FingerprintMessageHandler
+        {
             handler.interceptor = interceptor
+
             objc_setAssociatedObject(
                 webView, &WebViewAssociatedKeys.fingerprintHandlerKey, handler,
                 .OBJC_ASSOCIATION_RETAIN_NONATOMIC)

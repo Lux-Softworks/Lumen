@@ -24,24 +24,29 @@ nonisolated enum DockTimeline {
         let sheetCurve = geometry.sheetCurve
         let holdsForKeyboard = waitsForKeyboard(from: from, fromState: fromState, target: target, to: to)
         let sheetStart = holdsForKeyboard ? keyboardWaitLimit : 0
-        let riseCurve = opensPanel(from: from, target: target, to: to)
+        let riseCurve =
+            opensPanel(from: from, target: target, to: to)
             ? sheetCurve.stretched(toSettleIn: keyboardWaitLimit + sheetCurve.settleDuration)
             : sheetCurve
+
         let peekSegments = peekRise(
             from: from,
             waitsForKeyboard: holdsForKeyboard,
             reduceMotion: reduceMotion,
             geometry: geometry
         )
-        let segments = peekSegments + changed.flatMap {
-            transitionSegments(
-                for: $0,
-                from: from,
-                target: target,
-                curves: DockTransitionCurves(sheet: sheetCurve, rise: riseCurve),
-                sheetStart: sheetStart
-            )
-        }
+
+        let segments =
+            peekSegments
+            + changed.flatMap {
+                transitionSegments(
+                    for: $0,
+                    from: from,
+                    target: target,
+                    curves: DockTransitionCurves(sheet: sheetCurve, rise: riseCurve),
+                    sheetStart: sheetStart
+                )
+            }
         let bodyDeactivations = removedBodies(changed: changed, target: target).map {
             DockTimedAction(
                 offset: $0.removalCurve(sheetCurve: sheetCurve, riseCurve: riseCurve).settleDuration,
@@ -66,6 +71,7 @@ nonisolated enum DockTimeline {
     ) -> DockSequence {
         let fullHeight = geometry.screenHeight
         let collapsed = DockLayout.frame(for: .collapsed, geometry: geometry, carryingCoverFrom: from, content: content)
+
         let growth = [
             segment(.sheetVisibleHeight, to: fullHeight, curve: .cover),
             segment(.dockAlpha, to: 0, curve: .surfaceFade),
@@ -74,14 +80,17 @@ nonisolated enum DockTimeline {
             segment(.coverDarkness, to: submitCoverStartDarkness, curve: .instant),
             segment(.coverDarkness, to: submitCoverEndDarkness, curve: .cover)
         ]
+
         let swapped = DockChannel.allCases
             .filter { !DockChannel.coverChannels.contains($0) && $0 != .dockAlpha && $0 != .dockOffset }
             .map { segment($0, at: submitSwapOffset, to: collapsed[$0], curve: .instant) }
+
         let returning = [
             segment(.dockOffset, at: submitSwapOffset, to: submitDropDistance, curve: .instant),
             segment(.dockOffset, at: submitSwapOffset, to: 0, curve: .submitReturn),
             segment(.dockAlpha, at: submitSwapOffset, to: 1, curve: .submitReturn)
         ]
+
         let actions = [
             DockTimedAction(offset: 0, action: .unfocusField),
             DockTimedAction(offset: submitSwapOffset, action: .haptic(.snap)),
@@ -108,11 +117,14 @@ nonisolated enum DockTimeline {
     ) -> DockSequence {
         let target = DockLayout.frame(for: to, geometry: geometry, carryingCoverFrom: from, content: content)
         let changed = changedChannels(from: from, to: target)
-        let curve = geometry.sheetCurve.carrying(initialVelocity: releaseVelocity(
-            fingerVelocity: fingerVelocity,
-            from: from[.sheetVisibleHeight],
-            to: target[.sheetVisibleHeight]
-        ))
+
+        let curve = geometry.sheetCurve.carrying(
+            initialVelocity: releaseVelocity(
+                fingerVelocity: fingerVelocity,
+                from: from[.sheetVisibleHeight],
+                to: target[.sheetVisibleHeight]
+            ))
+
         let segments = changed.map { channel in
             channel == .suggestionsAlpha
                 ? suggestionsSegment(from: from, target: target, sheetCurve: curve)
@@ -141,13 +153,19 @@ nonisolated enum DockTimeline {
         let segments = changedChannels(from: from, to: target).map {
             DockSegment(channel: $0, start: 0, target: target[$0], curve: geometry.sheetCurve)
         }
-        return makeSequence(start: from, segments: segments, actions: [], finalState: .search, reduceMotion: reduceMotion)
+
+        return makeSequence(
+            start: from, segments: segments, actions: [], finalState: .search, reduceMotion: reduceMotion)
     }
 
-    private static func releaseVelocity(fingerVelocity: Double, from startHeight: Double, to targetHeight: Double) -> Double {
+    private static func releaseVelocity(
+        fingerVelocity: Double, from startHeight: Double, to targetHeight: Double
+    ) -> Double {
         let distance = targetHeight - startHeight
         guard abs(distance) > minimumReleaseDistance else { return 0 }
+
         let velocity = -fingerVelocity / distance
+
         return min(maximumReleaseVelocity, max(-maximumReleaseVelocity, velocity))
     }
 
@@ -179,6 +197,7 @@ nonisolated enum DockTimeline {
 
     private static func opensPanel(from: DockFrame, target: DockFrame, to: DockState) -> Bool {
         let panelStates: [DockState] = [.browserSettings, .siteSettings, .knowledge]
+
         return panelStates.contains(to) && target[.sheetVisibleHeight] > from[.sheetVisibleHeight]
     }
 
@@ -189,7 +208,6 @@ nonisolated enum DockTimeline {
         geometry: DockGeometry
     ) -> [DockSegment] {
         let peek = DockLayout.visibleHeight(for: .launchPeek, screenHeight: geometry.screenHeight)
-
         guard waitsForKeyboard, !reduceMotion, from[.sheetVisibleHeight] < peek else { return [] }
 
         return [segment(.sheetVisibleHeight, to: peek, curve: .launchRise)]
@@ -208,10 +226,13 @@ nonisolated enum DockTimeline {
         case .sheetVisibleHeight:
             return [segment(channel, at: sheetStart, to: value, curve: curves.rise)]
         case .gearAlpha, .folderAlpha:
-            let fade = value == 0
+            let fade =
+                value == 0
                 ? segment(channel, to: 0, curve: .iconFadeOut)
                 : segment(channel, at: iconFadeDelay, to: value, curve: .iconFade)
+
             guard from[channel] != 0 else { return [fade] }
+
             return [segment(channel, to: from[channel], curve: .instant), fade]
         case .settingsAlpha, .knowledgeAlpha:
             return [segment(channel, to: value, curve: curves.rise)]
@@ -224,7 +245,6 @@ nonisolated enum DockTimeline {
 
     private static func suggestionsSegment(from: DockFrame, target: DockFrame, sheetCurve: DockCurve) -> DockSegment {
         let value = target[.suggestionsAlpha]
-
         if value == 0, from[.pillProgress] == 0 {
             return segment(.suggestionsAlpha, to: 0, curve: .instant)
         }
@@ -265,12 +285,15 @@ nonisolated enum DockTimeline {
         finalState: DockState,
         reduceMotion: Bool
     ) -> DockSequence {
-        let finalSegments = reduceMotion
+        let finalSegments =
+            reduceMotion
             ? segments.map { DockSegment(channel: $0.channel, start: 0, target: $0.target, curve: .instant) }
             : segments
-        let finalActions = reduceMotion
+        let finalActions =
+            reduceMotion
             ? actions.map { DockTimedAction(offset: 0, action: $0.action) }
             : actions
+
         return DockSequence(
             start: start,
             segments: finalSegments,

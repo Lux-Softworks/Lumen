@@ -22,6 +22,7 @@ nonisolated struct TabSwipeRelease: Equatable, Sendable {
     func relativeVelocity(toward target: Double) -> Double {
         let distance = target - translation
         guard distance != 0, distance.isFinite, velocity.isFinite else { return 0 }
+
         return velocity / distance
     }
 
@@ -32,11 +33,13 @@ nonisolated struct TabSwipeRelease: Equatable, Sendable {
     func secondsUntilOffscreen(exitOffset: Double) -> Double {
         let exitDistance = exitOffset - translation
         guard exitDistance < 0, velocity.isFinite else { return 0 }
+
         let flyOffDistance = flyOffTarget(exitOffset: exitOffset) - translation
         let step = 0.0005
         let exitTime = stride(from: 0, through: Self.longestFlyOff, by: step).first { time in
             Self.flyOffSpring.value(target: flyOffDistance, initialVelocity: velocity, time: time) <= exitDistance
         }
+
         return exitTime ?? Self.longestFlyOff
     }
 }

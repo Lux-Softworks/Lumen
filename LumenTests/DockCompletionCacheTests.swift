@@ -7,8 +7,12 @@ struct DockCompletionCacheTests {
         var scanCount = 0
         let query = DockCompletionQuery(typed: "lu", state: .search, isFocused: true)
 
-        _ = cache.refresh(for: query) { scanCount += 1; return "men.app" }
-        _ = cache.refresh(for: query) { scanCount += 1; return "men.app" }
+        _ = cache.refresh(for: query) {
+            scanCount += 1; return "men.app"
+        }
+        _ = cache.refresh(for: query) {
+            scanCount += 1; return "men.app"
+        }
 
         #expect(scanCount == 1)
     }

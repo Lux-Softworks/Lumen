@@ -17,8 +17,10 @@ final class KeyboardWarmup {
     func start() {
         if let window = Self.activeKeyWindow() {
             warm(in: window)
+
             return
         }
+
         keyWindowObserver = NotificationCenter.default.addObserver(
             forName: UIWindow.didBecomeKeyNotification,
             object: nil,
@@ -27,6 +29,7 @@ final class KeyboardWarmup {
             let window = notification.object as? UIWindow
             MainActor.assumeIsolated {
                 guard let window else { return }
+
                 self?.warm(in: window)
             }
         }
@@ -42,6 +45,7 @@ final class KeyboardWarmup {
 
     func markWarmed() {
         guard !hasWarmed else { return }
+
         hasWarmed = true
         let work = waitingWork
         waitingWork = []
@@ -50,9 +54,11 @@ final class KeyboardWarmup {
 
     private func warm(in window: UIWindow) {
         guard !hasWarmed, screenWait == nil else { return }
+
         if let keyWindowObserver {
             NotificationCenter.default.removeObserver(keyWindowObserver)
         }
+
         keyWindowObserver = nil
         CATransaction.flush()
         screenWait = ScreenRefreshWait(refreshes: Self.refreshesBeforeFreezing) { [weak self] in
@@ -63,10 +69,12 @@ final class KeyboardWarmup {
 
     private func focusOffscreenField(in window: UIWindow, isRetry: Bool = false) {
         guard !hasWarmed else { return }
+
         let startTime = CACurrentMediaTime()
         let field = UITextField(frame: CGRect(x: -200, y: -200, width: 1, height: 1))
         field.returnKeyType = .go
         window.addSubview(field)
+
         let frameObserver = NotificationCenter.default.addObserver(
             forName: UIResponder.keyboardWillShowNotification,
             object: nil,
@@ -77,21 +85,27 @@ final class KeyboardWarmup {
                 self?.keyboardEndFrame = endFrame
             }
         }
+
         let didFocus = field.becomeFirstResponder()
         NotificationCenter.default.removeObserver(frameObserver)
         field.resignFirstResponder()
         field.removeFromSuperview()
+
         guard didFocus || isRetry else {
             DispatchQueue.main.async { [weak self] in
                 self?.focusOffscreenField(in: window, isRetry: true)
             }
+
             return
         }
+
         let elapsedMilliseconds = Int((CACurrentMediaTime() - startTime) * 1000)
         let reportedHeight = Int(keyboardEndFrame?.height ?? 0)
+
         Self.logger.info(
             "warmup took \(elapsedMilliseconds, privacy: .public) ms, focused \(didFocus, privacy: .public), keyboard height \(reportedHeight, privacy: .public)"
         )
+
         markWarmed()
     }
 
@@ -120,6 +134,7 @@ private final class ScreenRefreshWait: NSObject {
     @objc private func screenDidRefresh() {
         remainingRefreshes -= 1
         guard remainingRefreshes <= 0 else { return }
+
         displayLink?.invalidate()
         displayLink = nil
         let work = work

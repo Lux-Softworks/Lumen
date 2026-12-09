@@ -54,14 +54,15 @@ enum DomainNameFormatter {
         while let first = labels.first, strippedSubdomains.contains(first) {
             labels.removeFirst()
         }
+
         guard !labels.isEmpty else { return "" }
 
         let tldCount = Self.tldLabelCount(for: labels)
         let significant = max(labels.count - tldCount, 1)
         let nameLabels = Array(labels.prefix(significant))
         let parts = nameLabels.reversed().map(Self.humanize)
-
         if parts.count == 1 { return parts[0] }
+
         return parts.joined(separator: " ")
     }
 
@@ -77,7 +78,6 @@ enum DomainNameFormatter {
             trimmed.hasPrefix("http://") || trimmed.hasPrefix("https://")
             ? trimmed
             : "https://\(trimmed)"
-
         if let components = URLComponents(string: candidate), let host = components.host, !host.isEmpty {
             return host
         }
@@ -85,20 +85,25 @@ enum DomainNameFormatter {
         if let slash = trimmed.firstIndex(of: "/") {
             return String(trimmed[..<slash])
         }
+
         return trimmed
     }
 
     nonisolated private static func isIPAddress(_ host: String) -> Bool {
         if host.contains(":") { return true }
         guard let regex = Self.ipv4Regex else { return false }
+
         let range = NSRange(host.startIndex..<host.endIndex, in: host)
+
         return regex.firstMatch(in: host, range: range) != nil
     }
 
     nonisolated private static func tldLabelCount(for labels: [String]) -> Int {
         guard labels.count >= 2 else { return labels.count }
+
         let last2 = labels.suffix(2).joined(separator: ".")
         if Self.knownMultiTLDs.contains(last2) { return 2 }
+
         return 1
     }
 
@@ -111,6 +116,7 @@ enum DomainNameFormatter {
             let key = String(token)
             if let special = Self.specialCases[key] { return special }
             if Self.acronymApex.contains(key) { return key.uppercased() }
+
             return key.prefix(1).uppercased() + key.dropFirst()
         }
 

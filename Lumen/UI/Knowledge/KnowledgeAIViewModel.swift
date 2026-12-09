@@ -92,9 +92,9 @@ final class KnowledgeAIViewModel {
             forcedKnowledge
             ? false
             : await LocalKnowledgeProvider.shared.classifyConversationalIntent(query: query, history: chatHistory)
-
         if isConversational {
             await respondConversationally(query: query, history: chatHistory)
+
             return
         }
 
@@ -123,11 +123,13 @@ final class KnowledgeAIViewModel {
                     let scoped = try await KnowledgeStorage.shared.searchSemanticScoredInDateRange(
                         query: residual, range: parsedDate.range, limit: 6
                     )
+
                     searchResults = scoped.filter { $0.score >= weakMinScore }.map { $0.page }
                 }
             } catch {
                 finishThinking()
                 messages.append(ChatMessage(role: .assistant, text: "Knowledge search failed."))
+
                 return
             }
 
@@ -135,6 +137,7 @@ final class KnowledgeAIViewModel {
                 finishThinking()
                 let fallback = await emptyResultMessage(scopePhrase: parsedDate.phrase)
                 messages.append(ChatMessage(role: .assistant, text: fallback))
+
                 return
             }
         } else {
@@ -144,6 +147,7 @@ final class KnowledgeAIViewModel {
             } catch {
                 finishThinking()
                 messages.append(ChatMessage(role: .assistant, text: "Knowledge search failed."))
+
                 return
             }
 
@@ -167,15 +171,16 @@ final class KnowledgeAIViewModel {
                 (try? await KnowledgeStorage.shared.rerankByRelevance(
                     query: query, pages: candidates
                 )) ?? []
+
             searchResults = Self.relevanceGated(reranked, query: query, floor: weakMinScore)
         }
 
         let sources = Array(searchResults.prefix(4))
-
         guard !sources.isEmpty else {
             finishThinking()
             let fallback = await emptyResultMessage(scopePhrase: nil)
             messages.append(ChatMessage(role: .assistant, text: fallback))
+
             return
         }
 
@@ -184,6 +189,7 @@ final class KnowledgeAIViewModel {
         }
 
         var highlights: [String] = []
+
         for page in sources {
             do {
                 let anns = try await KnowledgeStorage.shared.fetchAnnotations(pageID: page.id)
@@ -198,6 +204,7 @@ final class KnowledgeAIViewModel {
         let streamMessage = ChatMessage(
             role: .assistant, text: "", sources: sources, sourceMatch: nil, isStreaming: true,
             correctionNote: correctionNote)
+
         let streamMessageID = streamMessage.id
         messages.append(streamMessage)
         setStatus(Self.thinkingMessages.randomElement())
@@ -227,7 +234,9 @@ final class KnowledgeAIViewModel {
             @MainActor func flushIfDue(force: Bool = false) {
                 let now = Date()
                 guard force || now.timeIntervalSince(lastFlush) >= flushInterval else { return }
+
                 lastFlush = now
+
                 if let idx = streamingIndex(), messages[idx].text != raw {
                     messages[idx].text = raw
                 }
@@ -239,33 +248,39 @@ final class KnowledgeAIViewModel {
                     conversationSummary: summary, dateScopePhrase: dateScopePhrase, substance: substance)
                 for try await chunk in stream {
                     if Task.isCancelled { break }
+
                     raw += chunk
                     flushIfDue()
                 }
+
                 flushIfDue(force: true)
             } catch {
                 if Task.isCancelled { return }
+
                 streamError = error
             }
 
             var modelProducedOutput = !raw.isEmpty
-
             if !modelProducedOutput, !Task.isCancelled {
                 KnowledgeLogger.rag.error("empty stream output — retrying stream")
+
                 do {
                     let retryStream = await LocalKnowledgeProvider.shared.answerStreamFromKnowledge(
                         query: modelQuery, sources: sources, highlights: highlights, history: history,
                         conversationSummary: summary, dateScopePhrase: dateScopePhrase, substance: substance)
                     for try await chunk in retryStream {
                         if Task.isCancelled { break }
+
                         raw += chunk
                         flushIfDue()
                     }
+
                     flushIfDue(force: true)
                     modelProducedOutput = !raw.isEmpty
                     streamError = nil
                 } catch {
                     if Task.isCancelled { return }
+
                     streamError = error
                 }
             }
@@ -276,13 +291,14 @@ final class KnowledgeAIViewModel {
                     messages[idx].isStreaming = false
                     messages[idx].sourceMatch = nil
                 }
+
                 finishThinking()
+
                 return
             }
 
             var finalText = raw
             modelProducedOutput = !finalText.isEmpty
-
             if !modelProducedOutput {
                 finalText = "No response generated for that query. Please try again."
             }
@@ -291,6 +307,7 @@ final class KnowledgeAIViewModel {
                 if messages[idx].text != finalText {
                     messages[idx].text = finalText
                 }
+
                 messages[idx].isStreaming = false
             }
 
@@ -302,11 +319,13 @@ final class KnowledgeAIViewModel {
             do {
                 let rows = try await KnowledgeStorage.shared.fetchPageEmbeddings(pageIDs: sources.map { $0.id })
                 let vectors = rows.map { $0.vector }
+
                 let validity = await AnswerValidityScorer.score(
                     answer: finalText,
                     sources: sources,
                     sourceEmbeddings: vectors
                 )
+
                 scoredMatch = AnswerValidityScorer.match(answer: finalText, validity: validity)
             } catch {
                 KnowledgeLogger.rag.error("validity scoring failed: \(String(describing: error), privacy: .private)")
@@ -324,6 +343,7 @@ final class KnowledgeAIViewModel {
 
         if let idx = messages.lastIndex(where: { $0.isStreaming }) {
             messages[idx].isStreaming = false
+
             if messages[idx].text.isEmpty {
                 messages.remove(at: idx)
             }
@@ -351,6 +371,7 @@ final class KnowledgeAIViewModel {
             #"\bsummari[sz]e\b"#,
             #"\bmy (saved|reading|library|notes|pages|history|articles|bookmarks)\b"#
         ]
+
         return raw.compactMap { try? NSRegularExpression(pattern: $0, options: .caseInsensitive) }
     }()
 
@@ -368,14 +389,17 @@ final class KnowledgeAIViewModel {
             let topic = String(query.dropFirst(lead.count))
                 .trimmingCharacters(in: CharacterSet(charactersIn: " ?.!,"))
             guard !topic.isEmpty else { break }
+
             return "Tell me about \(topic)."
         }
+
         return query
     }
 
     private static func looksLikeKnowledgeQuery(_ query: String) -> Bool {
         let ns = query as NSString
         let range = NSRange(location: 0, length: ns.length)
+
         return knowledgeQueryPatterns.contains { $0.firstMatch(in: query, range: range) != nil }
     }
 
@@ -392,12 +416,13 @@ final class KnowledgeAIViewModel {
         floor: Double
     ) -> [PageContent] {
         guard let topScore = ranked.first?.score else { return [] }
+
         let relativeMargin = 0.13
         let rescueFloor = 0.25
         let byMargin = ranked.filter { $0.score >= floor && $0.score >= topScore - relativeMargin }
-
         if byMargin.isEmpty {
             guard topScore >= rescueFloor else { return [] }
+
             return ranked.prefix(2).map { $0.page }
         }
 
@@ -406,17 +431,22 @@ final class KnowledgeAIViewModel {
 
         let minimumKeep = min(2, byMargin.count)
         let kept = lexical.count >= minimumKeep ? lexical : Array(byMargin.prefix(minimumKeep))
+
         return kept.map { $0.page }
     }
 
     private static func lexicalPass(_ page: PageContent, terms: [String]) -> Bool {
         guard !terms.isEmpty else { return true }
+
         let haystack =
             ((page.title ?? "") + " " + (page.summary ?? "") + " "
             + page.content.prefix(50_000)).lowercased()
+
         let words = Set(haystack.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init))
         let hits = terms.filter { words.contains($0) }.count
+
         if terms.count >= 3 { return hits * 2 >= terms.count }
+
         return hits >= 1
     }
 
@@ -426,6 +456,7 @@ final class KnowledgeAIViewModel {
             .lowercased()
             .components(separatedBy: CharacterSet.alphanumerics.inverted)
             .filter { $0.count >= 2 && !Self.listAllStopwords.contains($0) }
+
         return tokens.isEmpty
     }
 
@@ -438,6 +469,7 @@ final class KnowledgeAIViewModel {
             "this", "that", "these", "those", "i", "you", "he", "she", "it", "we", "they",
             "my", "your", "his", "her", "its", "our", "their", "about", "with", "from"
         ]
+
         let tokens =
             raw
             .lowercased()
@@ -446,6 +478,7 @@ final class KnowledgeAIViewModel {
             .prefix(6)
             .map { "\"\($0)\"*" }
         guard !tokens.isEmpty else { return "\"\(raw.replacingOccurrences(of: "\"", with: ""))\"" }
+
         return tokens.joined(separator: " OR ")
     }
 
@@ -473,7 +506,9 @@ final class KnowledgeAIViewModel {
             @MainActor func flushIfDue(force: Bool = false) {
                 let now = Date()
                 guard force || now.timeIntervalSince(lastFlush) >= flushInterval else { return }
+
                 lastFlush = now
+
                 if let idx = streamingIndex(), messages[idx].text != raw {
                     messages[idx].text = raw
                 }
@@ -488,12 +523,15 @@ final class KnowledgeAIViewModel {
                 )
                 for try await chunk in stream {
                     if Task.isCancelled { break }
+
                     raw += chunk
                     flushIfDue()
                 }
+
                 flushIfDue(force: true)
             } catch {
                 if Task.isCancelled { return }
+
                 streamError = error
             }
 
@@ -506,6 +544,7 @@ final class KnowledgeAIViewModel {
                 } else {
                     messages[idx].text = raw
                 }
+
                 messages[idx].isStreaming = false
             }
 
@@ -515,7 +554,6 @@ final class KnowledgeAIViewModel {
 
     private func buildLibraryContext() async -> String? {
         let total = (try? await KnowledgeStorage.shared.pageCount()) ?? 0
-
         if total == 0 {
             return "The user's library is completely empty — no saved pages yet."
         }
@@ -531,12 +569,12 @@ final class KnowledgeAIViewModel {
         }
 
         let list = topics.prefix(5).joined(separator: ", ")
+
         return "The user has \(total) saved \(pageWord) across topics: \(list)."
     }
 
     private func emptyResultMessage(scopePhrase: String?) async -> String {
         let total = (try? await KnowledgeStorage.shared.pageCount()) ?? 0
-
         if total == 0 {
             return
                 "Your library is empty right now — there's nothing for me to dig through yet. Open an article in the browser and I will start remembering what you read, then ask me anything about it."
@@ -553,7 +591,9 @@ final class KnowledgeAIViewModel {
                 return
                     "Nothing saved from \(scopePhrase). You've got \(total) \(pageWord) saved overall — try a different time window, or ask what's in your library."
             }
+
             let list = topics.prefix(3).joined(separator: ", ")
+
             return
                 "Nothing saved from \(scopePhrase). The topics in your library right now are \(list) — want to look at one of those instead?"
         }
@@ -564,6 +604,7 @@ final class KnowledgeAIViewModel {
         }
 
         let list = topics.prefix(3).joined(separator: ", ")
+
         return
             "Nothing in your saved pages matched that. You could try asking about \(list) — those are what you've been reading."
     }
@@ -577,6 +618,7 @@ final class KnowledgeAIViewModel {
 
     private func maybeCompactHistory(priorMessages: [ChatMessage]) async {
         guard priorMessages.count >= autoCompactThreshold else { return }
+
         let keepFrom = max(0, priorMessages.count - keepRecentTurns)
         guard keepFrom > compactedThroughIndex else { return }
 
@@ -587,6 +629,7 @@ final class KnowledgeAIViewModel {
         guard !turns.isEmpty else { return }
 
         setStatus(Self.compactingMessages.randomElement())
+
         do {
             let newSummary = try await LocalKnowledgeProvider.shared.summarizeConversationWithLLM(
                 turns: turns,
@@ -631,6 +674,7 @@ enum QueryCorrector {
 
         var changed = false
         var out: [String] = []
+
         for word in words {
             if let fix = await correctWord(word) {
                 out.append(fix)
@@ -646,6 +690,7 @@ enum QueryCorrector {
     private static func correctWord(_ word: String) async -> String? {
         let core = word.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
         guard core.count >= 4 else { return nil }
+
         let lower = core.lowercased()
         guard !lower.contains(where: { $0.isNumber }) else { return nil }
         guard !stopwords.contains(lower) else { return nil }
@@ -662,21 +707,27 @@ enum QueryCorrector {
             guard await KnowledgeStorage.shared.corpusContains(candidate) else { continue }
 
             var replacement = candidate
+
             if let first = core.first, first.isUppercase {
                 replacement = replacement.prefix(1).uppercased() + replacement.dropFirst()
             }
+
             if let coreRange = word.range(of: core) {
                 return word.replacingCharacters(in: coreRange, with: replacement)
             }
+
             return replacement
         }
+
         return nil
     }
 
     private static func isMisspelled(_ word: String) -> Bool {
         let range = NSRange(location: 0, length: (word as NSString).length)
+
         let result = textChecker.rangeOfMisspelledWord(
             in: word, range: range, startingAt: 0, wrap: false, language: "en")
+
         return result.location != NSNotFound
     }
 }

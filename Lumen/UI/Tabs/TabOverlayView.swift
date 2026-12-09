@@ -70,6 +70,7 @@ struct TabOverlayView: View {
                     }
                     .onChange(of: tabManager.activeTabId) { _, id in
                         guard id != lastScrolledToId, id != hiddenTabId else { return }
+
                         let now = Date()
                         let isRapid = now.timeIntervalSince(lastTabSwitchAt) < 0.08
                         lastTabSwitchAt = now
@@ -99,6 +100,7 @@ struct TabOverlayView: View {
                     }
                     .onChange(of: pendingShrinkBelowId) { _, belowId in
                         guard let belowId else { return }
+
                         var transaction = Transaction()
                         transaction.disablesAnimations = true
                         withTransaction(transaction) {
@@ -149,8 +151,10 @@ private struct TabCardWrapper: View {
             let cardOpacity: CGFloat = {
                 if hidden { return 0 }
                 if normalizedDelta >= 0 { return 1.0 }
+
                 let absDelta = abs(normalizedDelta)
                 if absDelta <= 1.0 { return 1.0 }
+
                 return max(0, 1.0 - (absDelta - 1.0) * 0.25)
             }()
 
@@ -164,6 +168,7 @@ private struct TabCardWrapper: View {
                 headerOpacity: headerOpacity,
                 onClose: {
                     if tabManager.tabs.count == 1 { onLastTabSwipedAway() }
+
                     tabManager.closeTab(id: tab.id)
                 },
                 onTap: {
@@ -195,12 +200,15 @@ private struct VerticalSwipeDetector: UIViewRepresentable {
     func makeUIView(context: Context) -> UIView {
         let view = UIView()
         view.backgroundColor = .clear
+
         let pan = UIPanGestureRecognizer(
             target: context.coordinator,
             action: #selector(Coordinator.handle(_:))
         )
+
         pan.delegate = context.coordinator
         view.addGestureRecognizer(pan)
+
         return view
     }
 
@@ -219,7 +227,9 @@ private struct VerticalSwipeDetector: UIViewRepresentable {
 
         func gestureRecognizerShouldBegin(_ gr: UIGestureRecognizer) -> Bool {
             guard let pan = gr as? UIPanGestureRecognizer, let view = pan.view else { return false }
+
             let vel = pan.velocity(in: view)
+
             return vel.y < 0 && abs(vel.y) > abs(vel.x) * 1.5
         }
 
@@ -235,6 +245,7 @@ private struct VerticalSwipeDetector: UIViewRepresentable {
 
         @objc func handle(_ pan: UIPanGestureRecognizer) {
             guard let view = pan.view else { return }
+
             switch pan.state {
             case .changed:
                 parent.onChanged(pan.translation(in: view).y)
@@ -295,22 +306,28 @@ private struct TabCardItemView: View {
             VerticalSwipeDetector(
                 onChanged: {
                     dragOffset = $0
+
                     if !isDeletingTab { isDeletingTab = true }
                 },
                 onEnded: { translation, velocity in
                     isDeletingTab = false
-                    let release = TabSwipeRelease(translation: translation, velocity: velocity, cardHeight: config.cardHeight)
+
+                    let release = TabSwipeRelease(
+                        translation: translation, velocity: velocity, cardHeight: config.cardHeight)
                     if release.closes {
                         Haptics.fire(.soft)
                         let target = release.flyOffTarget(exitOffset: config.swipeExitOffset)
+
                         let flyOff = Animation.interpolatingSpring(
                             TabSwipeRelease.flyOffSpring,
                             initialVelocity: release.relativeVelocity(toward: target)
                         )
+
                         withAnimation(reduceMotion ? nil : flyOff) {
                             dragOffset = target
                         }
-                        let secondsUntilOffscreen = reduceMotion ? 0 : release.secondsUntilOffscreen(exitOffset: config.swipeExitOffset)
+                        let secondsUntilOffscreen =
+                            reduceMotion ? 0 : release.secondsUntilOffscreen(exitOffset: config.swipeExitOffset)
                         Task { @MainActor in
                             try? await Task.sleep(for: .seconds(secondsUntilOffscreen))
                             onClose()
@@ -321,6 +338,7 @@ private struct TabCardItemView: View {
                             bounce: 0,
                             initialVelocity: release.relativeVelocity(toward: 0)
                         )
+
                         withAnimation(reduceMotion ? nil : settle) {
                             dragOffset = 0
                         }

@@ -45,10 +45,10 @@ actor ExportCoordinator {
                         scope: request.scope,
                         includeEmbeddings: request.toggles.includeEmbeddings
                     )
-
                     if payload.pages.isEmpty {
                         continuation.yield(.failed("No knowledge in this scope"))
                         continuation.finish()
+
                         return
                     }
 
@@ -89,6 +89,7 @@ actor ExportCoordinator {
                 } catch {
                     continuation.yield(.failed(error.localizedDescription))
                 }
+
                 continuation.finish()
             }
 
@@ -111,6 +112,7 @@ actor ExportCoordinator {
         case .page: suffix = "Page"
         case .dateRange: suffix = "Range"
         }
+
         return "Lumen-Knowledge-\(suffix)-\(date).zip"
     }
 }

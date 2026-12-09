@@ -25,11 +25,11 @@ enum SearchEngine: String, CaseIterable, Identifiable {
         var components = URLComponents()
         components.scheme = "https"
         let queryItems: [URLQueryItem]
-
         switch self {
         case .google:
             components.host = "suggestqueries.google.com"
             components.path = "/complete/search"
+
             queryItems = [
                 URLQueryItem(name: "client", value: "firefox"),
                 URLQueryItem(name: "q", value: query)
@@ -37,6 +37,7 @@ enum SearchEngine: String, CaseIterable, Identifiable {
         case .duckDuckGo:
             components.host = "duckduckgo.com"
             components.path = "/ac/"
+
             queryItems = [
                 URLQueryItem(name: "q", value: query),
                 URLQueryItem(name: "type", value: "list")

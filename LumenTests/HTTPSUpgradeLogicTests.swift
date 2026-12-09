@@ -44,8 +44,10 @@ struct HTTPSUpgradeLogicTests {
         let action = HTTPSUpgradeLogic.decidePolicy(for: url, httpsOnly: true)
         guard case .upgrade(let upgraded) = action else {
             Issue.record("expected upgrade, got \(action)")
+
             return
         }
+
         #expect(upgraded.scheme == "https")
     }
 }

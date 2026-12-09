@@ -14,9 +14,11 @@ enum KnowledgePrompts {
 
     nonisolated static func sanitize(_ s: String) -> String {
         var out = s
+
         for token in llamaSpecialTokens {
             out = out.replacingOccurrences(of: token, with: "")
         }
+
         return out
     }
 
@@ -58,6 +60,7 @@ enum KnowledgePrompts {
 
     static func websiteReadingSynthesis(summaries: [String]) -> String {
         let joined = sanitize(summaries.prefix(8).joined(separator: ". "))
+
         return """
             <|begin_of_text|><|start_header_id|>system<|end_header_id|>
             Describe what these pages have in common in one or two complete sentences ending in a period. Maximum 40 words. Never trail off.<|eot_id|>\
@@ -162,6 +165,7 @@ enum KnowledgePrompts {
         let query = sanitize(query)
         let historyText = history.suffix(8).map { turn -> String in
             let role = turn.role == "user" ? "user" : "assistant"
+
             return "<|start_header_id|>\(role)<|end_header_id|>\n\(sanitize(turn.text))<|eot_id|>"
         }.joined()
         let summaryBlock = conversationSummary.map { "\nEarlier conversation summary: \(sanitize($0))\n" } ?? ""
@@ -199,7 +203,8 @@ enum KnowledgePrompts {
     }
 
     static func ragAnswer(query: String, blocks: PromptBudgeter.Blocks, dateScopePhrase: String?) -> String {
-        let instructions = dateScopePhrase.map { dateScopedAnswerInstructions(scopePhrase: sanitize($0)) } ?? answerInstructions
+        let instructions =
+            dateScopePhrase.map { dateScopedAnswerInstructions(scopePhrase: sanitize($0)) } ?? answerInstructions
 
         return """
             <|begin_of_text|><|start_header_id|>system<|end_header_id|>

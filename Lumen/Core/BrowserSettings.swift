@@ -85,8 +85,10 @@ final class BrowserSettings: ObservableObject {
         let savedPolicy = defaults.string(forKey: "nativeAppsPolicy") ?? ""
         self.nativeAppsPolicy = NativeAppsPolicy(rawValue: savedPolicy) ?? .ask
         self.collectKnowledge = defaults.object(forKey: "collectKnowledge") as? Bool ?? true
+
         if let savedHaptics = defaults.string(forKey: "hapticsMode"),
-            let mode = HapticsMode(rawValue: savedHaptics) {
+            let mode = HapticsMode(rawValue: savedHaptics)
+        {
             self.hapticsMode = mode
         } else {
             self.hapticsMode = UIAccessibility.isReduceMotionEnabled ? .subtle : .full
@@ -97,6 +99,7 @@ final class BrowserSettings: ObservableObject {
         if let sitePolicy = SiteSettingsStore.shared.policy(for: url) {
             return sitePolicy
         }
+
         return globalPrivacyPolicy
     }
 

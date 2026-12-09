@@ -15,6 +15,7 @@ actor TrackerDatabase {
         if isLoaded { return }
 
         guard loadBundledDatabase() else { return }
+
         isLoaded = true
     }
 
@@ -26,6 +27,7 @@ actor TrackerDatabase {
         let parts = domain.split(separator: ".")
         if parts.count > 2 {
             let parent = parts.suffix(2).joined(separator: ".")
+
             return trackers[parent]
         }
 
@@ -40,6 +42,7 @@ actor TrackerDatabase {
         for (key, value) in additional {
             trackers[key] = value
         }
+
         domainCount = trackers.count
     }
 
@@ -51,6 +54,7 @@ actor TrackerDatabase {
         isLoaded = false
 
         guard loadBundledDatabase() else { return }
+
         isLoaded = true
     }
 
@@ -64,12 +68,12 @@ actor TrackerDatabase {
         }
 
         parseDisconnectJSON(data)
+
         return true
     }
 
     func parseDisconnectJSON(_ data: Data) {
         let entries = DisconnectList.entries(from: data)
-
         guard !entries.isEmpty else { return }
 
         var newTrackers: [String: ThreatDetector.TrackerInfo] = [:]

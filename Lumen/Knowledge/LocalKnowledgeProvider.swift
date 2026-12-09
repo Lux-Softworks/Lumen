@@ -55,7 +55,9 @@ actor LocalKnowledgeProvider {
         guard let match = regex.firstMatch(in: text, range: range), match.range.location == 0 else {
             return text
         }
+
         let end = match.range.location + match.range.length
+
         return ns.substring(from: end).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
@@ -63,8 +65,10 @@ actor LocalKnowledgeProvider {
         _ text: String, using regex: NSRegularExpression?, with replacement: String
     ) -> String {
         guard let regex else { return text }
+
         let ns = text as NSString
         let range = NSRange(location: 0, length: ns.length)
+
         return regex.stringByReplacingMatches(in: text, range: range, withTemplate: replacement)
     }
 
@@ -76,6 +80,7 @@ actor LocalKnowledgeProvider {
 
     private func registerMemoryObservers() {
         let center = NotificationCenter.default
+
         center.addObserver(
             forName: UIApplication.didReceiveMemoryWarningNotification,
             object: nil,
@@ -83,6 +88,7 @@ actor LocalKnowledgeProvider {
         ) { [weak self] _ in
             Task { [weak self] in await self?.handleShutdown() }
         }
+
         center.addObserver(
             forName: UIApplication.didEnterBackgroundNotification,
             object: nil,
@@ -133,12 +139,14 @@ actor LocalKnowledgeProvider {
             } catch {
                 return
             }
+
             await self?.unloadIfIdle()
         }
     }
 
     private func unloadIfIdle() {
         guard let last = lastUsed else { return }
+
         if Date().timeIntervalSince(last) >= Double(Self.idleUnloadSeconds) {
             unloadModel()
         }
@@ -158,6 +166,7 @@ actor LocalKnowledgeProvider {
         #else
         if let existingTask = loadingTask {
             self.modelContainer = try await existingTask.value
+
             return
         }
 
@@ -168,6 +177,7 @@ actor LocalKnowledgeProvider {
                 id: "mlx-community/Llama-3.2-1B-Instruct-4bit",
                 revision: "08231374eeacb049a0eade7922910865b8fce912"
             )
+
             return try await LLMModelFactory.shared.loadContainer(configuration: config)
         }
 
@@ -200,7 +210,6 @@ actor LocalKnowledgeProvider {
             ?? URL(fileURLWithPath: NSTemporaryDirectory())
         let values = try? supportURL.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
         let available = values?.volumeAvailableCapacityForImportantUsage ?? 0
-
         if available < Self.requiredDiskBytes {
             throw NSError(
                 domain: "LocalKnowledgeProvider",
@@ -250,13 +259,16 @@ actor LocalKnowledgeProvider {
         let stream = try await container.generate(input: input, parameters: parameters)
 
         var output = ""
+
         for await event in stream {
             if Task.isCancelled { break }
+
             if case .chunk(let text) = event { output += text }
         }
 
         clearGPUCache()
         touch()
+
         return cleanSummary(output)
     }
 
@@ -278,13 +290,16 @@ actor LocalKnowledgeProvider {
         let stream = try await container.generate(input: input, parameters: parameters)
 
         var output = ""
+
         for await event in stream {
             if Task.isCancelled { break }
+
             if case .chunk(let text) = event { output += text }
         }
 
         clearGPUCache()
         touch()
+
         return cleanSummary(output)
     }
 
@@ -303,13 +318,16 @@ actor LocalKnowledgeProvider {
         let stream = try await container.generate(input: input, parameters: parameters)
 
         var output = ""
+
         for await event in stream {
             if Task.isCancelled { break }
+
             if case .chunk(let text) = event { output += text }
         }
 
         clearGPUCache()
         touch()
+
         return cleanSummary(output)
     }
 
@@ -330,13 +348,16 @@ actor LocalKnowledgeProvider {
         let stream = try await container.generate(input: input, parameters: parameters)
 
         var output = ""
+
         for await event in stream {
             if Task.isCancelled { break }
+
             if case .chunk(let text) = event { output += text }
         }
 
         clearGPUCache()
         touch()
+
         return cleanSummary(output)
     }
 
@@ -363,8 +384,10 @@ actor LocalKnowledgeProvider {
         do {
             let stream = try await container.generate(input: input, parameters: parameters)
             var output = ""
+
             for await event in stream {
                 if Task.isCancelled { break }
+
                 if case .chunk(let text) = event { output += text }
             }
 
@@ -375,6 +398,7 @@ actor LocalKnowledgeProvider {
                 output
                 .lowercased()
                 .trimmingCharacters(in: .whitespacesAndNewlines)
+
             return normalized.hasPrefix("chat")
         } catch {
             return false
@@ -384,8 +408,10 @@ actor LocalKnowledgeProvider {
     nonisolated static func matchCandidate(output: String, candidates: [String]) -> String? {
         let normalized = output.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
         guard !normalized.isEmpty else { return nil }
+
         return candidates.first { candidate in
             let lower = candidate.lowercased()
+
             return normalized == lower || normalized.hasPrefix(lower + " ") || normalized.hasPrefix(lower)
         }
     }
@@ -411,8 +437,10 @@ actor LocalKnowledgeProvider {
         do {
             let stream = try await container.generate(input: input, parameters: parameters)
             var output = ""
+
             for await event in stream {
                 if Task.isCancelled { break }
+
                 if case .chunk(let text) = event { output += text }
             }
 
@@ -440,6 +468,7 @@ actor LocalKnowledgeProvider {
                     #if targetEnvironment(simulator)
                     continuation.yield("Hey, what's on your mind?")
                     continuation.finish()
+
                     return
                     #else
 
@@ -467,6 +496,7 @@ actor LocalKnowledgeProvider {
                     let stream = try await container.generate(input: input, parameters: parameters)
                     for await event in stream {
                         if Task.isCancelled { break }
+
                         if case .chunk(let text) = event {
                             continuation.yield(text)
                         }
@@ -507,12 +537,14 @@ actor LocalKnowledgeProvider {
                 do {
                     guard !sources.isEmpty else {
                         continuation.finish()
+
                         return
                     }
 
                     #if targetEnvironment(simulator)
                     continuation.yield(simulatorAnswer(query: query, sources: sources))
                     continuation.finish()
+
                     return
                     #else
 
@@ -543,6 +575,7 @@ actor LocalKnowledgeProvider {
                         maxTokens: 900,
                         temperature: 0.3
                     )
+
                     let tokens = await container.encode(prompt)
                     let input = LMInput(tokens: MLXArray(tokens))
 
@@ -550,14 +583,18 @@ actor LocalKnowledgeProvider {
 
                     var chunkCount = 0
                     var eventCount = 0
+
                     for await event in stream {
                         if Task.isCancelled { break }
+
                         eventCount += 1
+
                         if case .chunk(let text) = event {
                             chunkCount += 1
                             continuation.yield(text)
                         }
                     }
+
                     await KnowledgeLogger.rag.log(
                         "stream done: promptChars=\(prompt.count, privacy: .public) tokens=\(tokens.count, privacy: .public) events=\(eventCount, privacy: .public) chunks=\(chunkCount, privacy: .public)"
                     )
@@ -583,6 +620,7 @@ actor LocalKnowledgeProvider {
     private func simulatorAnswer(query: String, sources: [PageContent]) -> String {
         let top = sources.first
         let title = top?.title ?? top?.domain ?? "your saved pages"
+
         return "Based on **\(title)** [1], this covers topics related to your query."
     }
 
@@ -612,9 +650,9 @@ actor LocalKnowledgeProvider {
         }
 
         text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-
         if let last = text.last, !".!?".contains(last),
-            let lastTerminal = text.lastIndex(where: { ".!?".contains($0) }) {
+            let lastTerminal = text.lastIndex(where: { ".!?".contains($0) })
+        {
             let trimmed = String(text[...lastTerminal])
             if Double(trimmed.count) >= Double(text.count) * 0.5 {
                 text = trimmed

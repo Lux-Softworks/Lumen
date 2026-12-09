@@ -15,13 +15,14 @@ nonisolated enum DockCurve: Equatable, Sendable {
     case instant
 
     static let sheet = DockCurve.bezier(x1: 0.22, y1: 1, x2: 0.36, y2: 1, duration: 0.48)
-    static let keyboardFallback = DockCurve.physicalSpring(DockSpring(
-        mass: 3,
-        stiffness: 1000,
-        damping: 500,
-        initialVelocity: 0,
-        duration: 0.6
-    ))
+    static let keyboardFallback = DockCurve.physicalSpring(
+        DockSpring(
+            mass: 3,
+            stiffness: 1000,
+            damping: 500,
+            initialVelocity: 0,
+            duration: 0.6
+        ))
     static let cover = DockCurve.bezier(x1: 0.32, y1: 0.72, x2: 0, y2: 1, duration: 0.30)
     static let launchRise = DockCurve.spring(duration: 0.42)
     static let submitReturn = DockCurve.spring(duration: 0.45)
@@ -52,18 +53,21 @@ nonisolated enum DockCurve: Equatable, Sendable {
 
     func carrying(initialVelocity: Double) -> DockCurve {
         guard case .physicalSpring(let spring) = self else { return self }
-        return .physicalSpring(DockSpring(
-            mass: spring.mass,
-            stiffness: spring.stiffness,
-            damping: spring.damping,
-            initialVelocity: initialVelocity,
-            duration: spring.duration
-        ))
+
+        return .physicalSpring(
+            DockSpring(
+                mass: spring.mass,
+                stiffness: spring.stiffness,
+                damping: spring.damping,
+                initialVelocity: initialVelocity,
+                duration: spring.duration
+            ))
     }
 
     func stretched(toSettleIn duration: Double) -> DockCurve {
         let original = settleDuration
         guard original > 0, duration > 0 else { return self }
+
         let factor = duration / original
 
         switch self {
@@ -72,13 +76,14 @@ nonisolated enum DockCurve: Equatable, Sendable {
         case .spring(let springDuration):
             return .spring(duration: springDuration * factor)
         case .physicalSpring(let spring):
-            return .physicalSpring(DockSpring(
-                mass: spring.mass,
-                stiffness: spring.stiffness / (factor * factor),
-                damping: spring.damping / factor,
-                initialVelocity: spring.initialVelocity / factor,
-                duration: duration
-            ))
+            return .physicalSpring(
+                DockSpring(
+                    mass: spring.mass,
+                    stiffness: spring.stiffness / (factor * factor),
+                    damping: spring.damping / factor,
+                    initialVelocity: spring.initialVelocity / factor,
+                    duration: duration
+                ))
         case .instant:
             return .instant
         }
@@ -121,7 +126,8 @@ nonisolated enum DockCurve: Equatable, Sendable {
 
         let decay = dampingRatio * naturalFrequency
         let dampedFrequency = naturalFrequency * (1 - dampingRatio * dampingRatio).squareRoot()
-        let oscillation = cos(dampedFrequency * elapsed)
+        let oscillation =
+            cos(dampedFrequency * elapsed)
             + (decay - velocity) / dampedFrequency * sin(dampedFrequency * elapsed)
 
         return exp(-decay * elapsed) * oscillation
@@ -139,7 +145,6 @@ nonisolated enum DockCurve: Equatable, Sendable {
 
         for _ in 0..<bisectionIterations {
             let middle = (lower + upper) / 2
-
             if (1 + middle) * exp(-middle) < springResidualTolerance {
                 upper = middle
             } else {
@@ -164,6 +169,7 @@ nonisolated enum DockCurve: Equatable, Sendable {
 
     private static func bezierSlope(_ parameter: Double, first: Double, second: Double) -> Double {
         let remaining = 1 - parameter
+
         return 3 * remaining * remaining * first
             + 6 * remaining * parameter * (second - first)
             + 3 * parameter * parameter * (1 - second)
@@ -174,12 +180,11 @@ nonisolated enum DockCurve: Equatable, Sendable {
 
         for _ in 0..<newtonIterations {
             let error = bezierCoordinate(parameter, first: x1, second: x2) - target
-
             if abs(error) < newtonConvergence { return parameter }
 
             let slope = bezierSlope(parameter, first: x1, second: x2)
-
             if slope < newtonDerivativeFloor { break }
+
             parameter -= error / slope
         }
 
@@ -192,7 +197,6 @@ nonisolated enum DockCurve: Equatable, Sendable {
 
         for _ in 0..<bisectionIterations {
             let middle = (lower + upper) / 2
-
             if bezierCoordinate(middle, first: x1, second: x2) < target {
                 lower = middle
             } else {

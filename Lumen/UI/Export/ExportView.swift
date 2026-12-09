@@ -40,10 +40,12 @@ struct ExportView: View {
                 VStack(spacing: 16) {
                     if fixedCoordinatorScope == nil {
                         scopeCard
+
                         if scope == .dateRange { dateRangeCard }
                     } else {
                         fixedScopeHeader
                     }
+
                     togglesCard
                 }
                 .padding(.horizontal, 16)
@@ -75,11 +77,13 @@ struct ExportView: View {
 
     private var failureMessage: String? {
         if case .failed(let msg) = exportProgress { return msg }
+
         return nil
     }
 
     private var isRunning: Bool {
         guard let progress = exportProgress else { return false }
+
         switch progress {
         case .fetching, .writing, .zipping: return true
         default: return false
@@ -90,6 +94,7 @@ struct ExportView: View {
 
     private var isProgressVisible: Bool {
         guard progressGateVisible, let progress = exportProgress else { return false }
+
         switch progress {
         case .fetching, .writing, .zipping, .finished: return true
         case .cancelled, .failed: return false
@@ -268,6 +273,7 @@ struct ExportView: View {
                 inlineProgressCard(progress: progress)
                     .transition(.blurFade)
             }
+
             actionButton
         }
         .animation(.smooth(duration: 0.35), value: isProgressVisible)
@@ -349,6 +355,7 @@ struct ExportView: View {
 
     private func startExport() {
         guard let scopeValue = makeRequestScope() else { return }
+
         let req = ExportCoordinator.Request(
             scope: scopeValue,
             toggles: .init(
@@ -358,13 +365,16 @@ struct ExportView: View {
                 includeTimestamps: includeTimestamps
             )
         )
+
         activeTask?.cancel()
         gateTask?.cancel()
         progressGateVisible = false
 
         gateTask = Task {
             try? await Task.sleep(nanoseconds: Self.progressGateDelay)
+
             guard !Task.isCancelled else { return }
+
             await MainActor.run { progressGateVisible = true }
         }
 
@@ -372,8 +382,10 @@ struct ExportView: View {
             for await progress in await ExportCoordinator.shared.run(req) {
                 await MainActor.run {
                     if case .writing(_, let t) = progress { lastTotal = t }
+
                     exportProgress = progress
                 }
+
                 switch progress {
                 case .finished(let url):
                     await MainActor.run { shareItem = ShareItem(url: url) }
@@ -405,6 +417,7 @@ struct ExportView: View {
 
     private func makeRequestScope() -> ExportCoordinator.Request.Scope? {
         if let fixed = fixedCoordinatorScope { return fixed }
+
         switch scope {
         case .wholeBase: return .wholeBase
         case .dateRange: return .dateRange(start: startDate, end: endDate)

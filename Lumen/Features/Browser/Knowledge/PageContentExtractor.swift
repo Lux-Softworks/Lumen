@@ -58,12 +58,15 @@ struct PageContentExtractor {
         if pageCount > 0 {
             for index in 0..<pageCount {
                 if extractedText.count >= Self.maxContentChars { break }
+
                 if let page = pdf.page(at: index) {
                     extractedText += page.string ?? ""
+
                     if index < pageCount - 1 { extractedText += "\n\n" }
                 }
             }
         }
+
         if extractedText.count > Self.maxContentChars {
             extractedText = String(extractedText.prefix(Self.maxContentChars))
         }
@@ -94,14 +97,18 @@ private extension PageContentExtractor {
             "EEE, dd MMM yyyy HH:mm:ss ZZZZZ",
             "yyyy-MM-dd"
         ]
+
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
+
         for format in formats {
             formatter.dateFormat = format
+
             if let date = formatter.date(from: string) {
                 return date
             }
         }
+
         return nil
     }
 
@@ -120,15 +127,18 @@ private extension PageContentExtractor {
 
         for block in blocks {
             guard let text = try? block.text() else { continue }
+
             let normalized = normalizeWhitespace(text)
             guard normalized.count >= 20 else { continue }
             if totalChars + normalized.count > Self.maxContentChars { break }
+
             paragraphs.append(normalized)
             totalChars += normalized.count + 2
         }
 
         if paragraphs.isEmpty {
             let fallback = normalizeWhitespace((try? doc.text()) ?? "")
+
             return String(fallback.prefix(Self.maxContentChars))
         }
 
@@ -151,11 +161,11 @@ private extension PageContentExtractor {
             "meta[name=apple-mobile-web-app-title]",
             "meta[property=twitter:site]"
         ]
-
         for query in metaQueries {
             if let element = try doc.select(query).first(),
                 let raw = try? element.attr("content"),
-                let cleaned = sanitizeSiteName(raw) {
+                let cleaned = sanitizeSiteName(raw)
+            {
                 return cleaned
             }
         }
@@ -166,11 +176,12 @@ private extension PageContentExtractor {
     private func sanitizeSiteName(_ raw: String) -> String? {
         var value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if value.hasPrefix("@") { value.removeFirst() }
-        value = value.trimmingCharacters(in: .whitespacesAndNewlines)
 
+        value = value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard value.count >= 2, value.count <= 60 else { return nil }
 
         let lower = value.lowercased()
+
         let rejected: Set<String> = [
             "website", "site", "home", "homepage", "page", "untitled",
             "document", "index", "default", "n/a", "none", "unknown"
@@ -185,6 +196,7 @@ private extension PageContentExtractor {
                     let second = String(value[range.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
                     let pick = (first.count <= second.count && !first.isEmpty) ? first : second
                     if !pick.isEmpty, pick.count <= 60 { value = pick }
+
                     break
                 }
             }

@@ -20,9 +20,11 @@ final class HapticsTests: XCTestCase {
 
     func test_offMode_dropsAllEvents() {
         Haptics.modeProvider = { .off }
+
         for event in [HapticsEvent.tap, .selection, .snap, .soft, .rigid, .success, .error] {
             Haptics.fire(event)
         }
+
         XCTAssertTrue(fired.isEmpty)
     }
 
@@ -33,6 +35,7 @@ final class HapticsTests: XCTestCase {
             Haptics.fire(e)
             now += 1.0
         }
+
         XCTAssertEqual(fired, [.selection, .snap, .rigid, .success, .error])
     }
 
@@ -43,6 +46,7 @@ final class HapticsTests: XCTestCase {
             Haptics.fire(e)
             now += 1.0
         }
+
         XCTAssertEqual(fired, events)
     }
 

@@ -132,7 +132,6 @@ nonisolated struct TrackerBlockList: Sendable {
             }
 
             let ownerHosts = hostsByEntity[tracker.entityName, default: []]
-
             guard !ownerHosts.contains(where: { Self.host(pageHost, isWithin: $0) }) else { continue }
 
             blockedHosts.insert(host)
@@ -154,13 +153,11 @@ nonisolated struct TrackerBlockList: Sendable {
 
     private func matchingTracker(host: String, path: String) -> TrackerDomain? {
         var labels = host.split(separator: ".")
-
         while !labels.isEmpty {
             let candidate = labels.joined(separator: ".")
             let match = trackersByHost[candidate]?.first { tracker in
                 tracker.path.map { path.hasPrefix($0) } ?? true
             }
-
             if let match {
                 return match
             }
@@ -194,7 +191,6 @@ nonisolated struct TrackerBlockList: Sendable {
 
     private static func normalized(_ domain: String) -> String {
         var value = domain.lowercased()
-
         for prefix in ["https://", "http://"] where value.hasPrefix(prefix) {
             value.removeFirst(prefix.count)
         }

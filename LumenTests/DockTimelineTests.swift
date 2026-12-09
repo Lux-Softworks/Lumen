@@ -136,13 +136,14 @@ struct DockTimelineTests {
         #expect(closing.frame(at: DockCurve.sheet.settleDuration)[.suggestionsAlpha] == 1)
     }
 
-    private static let keyboardSpring = DockCurve.physicalSpring(DockSpring(
-        mass: 1,
-        stiffness: 300,
-        damping: 34.64,
-        initialVelocity: 0,
-        duration: 0.6
-    ))
+    private static let keyboardSpring = DockCurve.physicalSpring(
+        DockSpring(
+            mass: 1,
+            stiffness: 300,
+            damping: 34.64,
+            initialVelocity: 0,
+            duration: 0.6
+        ))
 
     private static let keyboardGeometry = DockGeometry(
         screenWidth: 393,
@@ -191,6 +192,7 @@ struct DockTimelineTests {
 
     @Test func flickIsIgnoredOnABezierSheetCurve() {
         let search = Self.frame(for: .search)
+
         let flicked = DockTimeline.release(
             from: search,
             to: .collapsed,
@@ -199,6 +201,7 @@ struct DockTimelineTests {
             fingerVelocity: 2000,
             reduceMotion: false
         )
+
         #expect(flicked == Self.release())
     }
 
@@ -213,38 +216,48 @@ struct DockTimelineTests {
     }
 
     @Test func keyboardResizeRidesTheKeyboardSpring() {
-        let resting = DockLayout.frame(for: .search, geometry: Self.keyboardGeometry(keyboardHeight: 420), carryingCoverFrom: nil)
+        let resting = DockLayout.frame(
+            for: .search, geometry: Self.keyboardGeometry(keyboardHeight: 420), carryingCoverFrom: nil)
+
         let resize = DockTimeline.keyboardResize(
             from: resting,
             geometry: Self.keyboardGeometry(keyboardHeight: 360),
             reduceMotion: false
         )
+
         let expected = 655 - 60 * Self.keyboardSpring.progress(at: 0.1)
         #expect(abs(resize.frame(at: 0.1)[.sheetVisibleHeight] - expected) < 1e-9)
     }
 
     @Test func keyboardResizeFiresNoActions() {
-        let resting = DockLayout.frame(for: .search, geometry: Self.keyboardGeometry(keyboardHeight: 336), carryingCoverFrom: nil)
+        let resting = DockLayout.frame(
+            for: .search, geometry: Self.keyboardGeometry(keyboardHeight: 336), carryingCoverFrom: nil)
+
         let resize = DockTimeline.keyboardResize(
             from: resting,
             geometry: Self.keyboardGeometry(keyboardHeight: 260),
             reduceMotion: false
         )
+
         #expect(resize.actions.isEmpty)
     }
 
     @Test func keyboardResizeJumpsUnderReduceMotion() {
-        let resting = DockLayout.frame(for: .search, geometry: Self.keyboardGeometry(keyboardHeight: 420), carryingCoverFrom: nil)
+        let resting = DockLayout.frame(
+            for: .search, geometry: Self.keyboardGeometry(keyboardHeight: 420), carryingCoverFrom: nil)
+
         let resize = DockTimeline.keyboardResize(
             from: resting,
             geometry: Self.keyboardGeometry(keyboardHeight: 360),
             reduceMotion: true
         )
+
         #expect(resize.frame(at: 0)[.sheetVisibleHeight] == 360 + 235)
     }
 
     @Test func openingSearchMovesTheSheetOnTheMeasuredKeyboardSpring() {
         let collapsed = DockLayout.frame(for: .collapsed, geometry: Self.keyboardGeometry, carryingCoverFrom: nil)
+
         let opening = DockTimeline.transition(
             from: collapsed,
             fromState: .collapsed,
@@ -252,15 +265,19 @@ struct DockTimelineTests {
             geometry: Self.keyboardGeometry,
             reduceMotion: false
         )
+
         let sheetSegments = opening.segments.filter { $0.channel == .sheetVisibleHeight }
-        #expect(sheetSegments == [
-            DockSegment(channel: .sheetVisibleHeight, start: 0, target: 852 * 0.30, curve: .launchRise),
-            DockSegment(channel: .sheetVisibleHeight, start: 0.25, target: 852 * 0.67, curve: Self.keyboardSpring)
-        ])
+
+        #expect(
+            sheetSegments == [
+                DockSegment(channel: .sheetVisibleHeight, start: 0, target: 852 * 0.30, curve: .launchRise),
+                DockSegment(channel: .sheetVisibleHeight, start: 0.25, target: 852 * 0.67, curve: Self.keyboardSpring)
+            ])
     }
 
     @Test func closingKnowledgeRestoresSuggestionsWhenTheKeyboardSpringEnds() {
         let knowledge = DockLayout.frame(for: .knowledge, geometry: Self.keyboardGeometry, carryingCoverFrom: nil)
+
         let closing = DockTimeline.transition(
             from: knowledge,
             fromState: .knowledge,
@@ -268,12 +285,14 @@ struct DockTimelineTests {
             geometry: Self.keyboardGeometry,
             reduceMotion: false
         )
+
         #expect(closing.frame(at: 0.59)[.suggestionsAlpha] == 0)
         #expect(closing.frame(at: 0.6)[.suggestionsAlpha] == 1)
     }
 
     @Test func releaseDeactivatesBodiesWhenTheKeyboardSpringEnds() {
         let search = DockLayout.frame(for: .search, geometry: Self.keyboardGeometry, carryingCoverFrom: nil)
+
         let release = DockTimeline.release(
             from: search,
             to: .knowledge,
@@ -281,6 +300,7 @@ struct DockTimelineTests {
             geometry: Self.keyboardGeometry,
             reduceMotion: false
         )
+
         #expect(release.actions.contains(DockTimedAction(offset: 0.6, action: .deactivateBody(.suggestions))))
     }
 
@@ -301,6 +321,7 @@ struct DockTimelineTests {
     @Test func openingBrowserSettingsSettlesWhenOpeningSearchWould() {
         let collapsed = DockLayout.frame(for: .collapsed, geometry: Self.keyboardGeometry, carryingCoverFrom: nil)
         let settings = DockLayout.frame(for: .browserSettings, geometry: Self.keyboardGeometry, carryingCoverFrom: nil)
+
         let opening = DockTimeline.transition(
             from: collapsed,
             fromState: .collapsed,
@@ -308,6 +329,7 @@ struct DockTimelineTests {
             geometry: Self.keyboardGeometry,
             reduceMotion: false
         )
+
         #expect(opening.frame(at: 0.84)[.sheetVisibleHeight] < settings[.sheetVisibleHeight])
         #expect(opening.frame(at: 0.85)[.sheetVisibleHeight] == settings[.sheetVisibleHeight])
         #expect(opening.frame(at: 0.84)[.settingsAlpha] < 1)
@@ -317,6 +339,7 @@ struct DockTimelineTests {
     @Test func openingKnowledgeSettlesWhenOpeningSearchWould() {
         let collapsed = DockLayout.frame(for: .collapsed, geometry: Self.keyboardGeometry, carryingCoverFrom: nil)
         let knowledge = DockLayout.frame(for: .knowledge, geometry: Self.keyboardGeometry, carryingCoverFrom: nil)
+
         let opening = DockTimeline.transition(
             from: collapsed,
             fromState: .collapsed,
@@ -324,6 +347,7 @@ struct DockTimelineTests {
             geometry: Self.keyboardGeometry,
             reduceMotion: false
         )
+
         #expect(opening.frame(at: 0.84)[.sheetVisibleHeight] < knowledge[.sheetVisibleHeight])
         #expect(opening.frame(at: 0.85)[.sheetVisibleHeight] == knowledge[.sheetVisibleHeight])
         #expect(opening.frame(at: 0.85)[.knowledgeAlpha] == 1)
@@ -376,6 +400,7 @@ struct DockTimelineTests {
         var dragged = Self.frame(for: .knowledge)
         dragged[.sheetVisibleHeight] = 400
         dragged[.pillProgress] = 0.5
+
         let release = DockTimeline.release(
             from: dragged,
             to: .collapsed,
@@ -383,6 +408,7 @@ struct DockTimelineTests {
             geometry: Self.phoneGeometry,
             reduceMotion: false
         )
+
         #expect(shownSuggestions(in: release, at: 0.12) == 0)
         #expect(shownSuggestions(in: release, at: 0.47) == 0)
         #expect(release.frame(at: DockCurve.sheet.settleDuration)[.suggestionsAlpha] == 1)
@@ -396,6 +422,7 @@ struct DockTimelineTests {
             geometry: Self.phoneGeometry,
             reduceMotion: false
         )
+
         #expect(actions(in: release, at: 0.48).contains(.deactivateBody(.suggestions)))
     }
 
@@ -431,28 +458,37 @@ struct DockTimelineTests {
     @Test func openingSearchRisesToThePeekAtTheTapThenWaitsForTheKeyboard() {
         let opening = Self.transition(.collapsed, to: .search)
         let sheetSegments = opening.segments.filter { $0.channel == .sheetVisibleHeight }
-        #expect(sheetSegments == [
-            DockSegment(channel: .sheetVisibleHeight, start: 0, target: 852 * 0.30, curve: .launchRise),
-            DockSegment(channel: .sheetVisibleHeight, start: 0.25, target: 852 * 0.67, curve: .sheet)
-        ])
+
+        #expect(
+            sheetSegments == [
+                DockSegment(channel: .sheetVisibleHeight, start: 0, target: 852 * 0.30, curve: .launchRise),
+                DockSegment(channel: .sheetVisibleHeight, start: 0.25, target: 852 * 0.67, curve: .sheet)
+            ])
     }
 
     @Test func aKeyboardArrivingMidPeekCarriesTheSheetOnFromWhereItIs() {
         let opening = Self.transition(.collapsed, to: .search)
         let followed = opening.replacingMotion(of: .sheetVisibleHeight, from: 0.13, to: 535, curve: .sheet)
-        #expect(abs(followed.frame(at: 0.13)[.sheetVisibleHeight] - opening.frame(at: 0.13)[.sheetVisibleHeight]) < 1e-9)
+
+        #expect(
+            abs(followed.frame(at: 0.13)[.sheetVisibleHeight] - opening.frame(at: 0.13)[.sheetVisibleHeight]) < 1e-9)
+
         #expect(abs(followed.frame(at: 0.13 + DockCurve.sheet.settleDuration)[.sheetVisibleHeight] - 535) < 1e-9)
     }
 
     @Test func openingSearchFromHiddenRisesToThePeekFirst() {
         let opening = Self.transition(.hidden, to: .search)
         let firstSheetSegment = opening.segments.first { $0.channel == .sheetVisibleHeight }
-        #expect(firstSheetSegment == DockSegment(channel: .sheetVisibleHeight, start: 0, target: 852 * 0.30, curve: .launchRise))
+
+        #expect(
+            firstSheetSegment
+                == DockSegment(channel: .sheetVisibleHeight, start: 0, target: 852 * 0.30, curve: .launchRise))
     }
 
     @Test func reopeningSearchWhileTheSheetIsStillAboveThePeekNeverPullsItDown() {
         var closing = Self.frame(for: .collapsed)
         closing[.sheetVisibleHeight] = 400
+
         let reopening = DockTimeline.transition(
             from: closing,
             fromState: .collapsed,
@@ -460,6 +496,7 @@ struct DockTimelineTests {
             geometry: Self.phoneGeometry,
             reduceMotion: false
         )
+
         let sheetStarts = reopening.segments.filter { $0.channel == .sheetVisibleHeight }.map(\.start)
         #expect(sheetStarts == [0.25])
     }
@@ -504,6 +541,7 @@ struct DockTimelineTests {
     @Test func openingSearchWhileTheDockStillDropsKeepsTheSheetMoving() {
         var dropping = Self.frame(for: .collapsed)
         dropping[.dockOffset] = 80
+
         let opening = DockTimeline.transition(
             from: dropping,
             fromState: .collapsed,
@@ -511,6 +549,7 @@ struct DockTimelineTests {
             geometry: Self.phoneGeometry,
             reduceMotion: false
         )
+
         let sheetStarts = opening.segments.filter { $0.channel == .sheetVisibleHeight }.map(\.start)
         #expect(sheetStarts == [0])
     }
@@ -523,7 +562,9 @@ struct DockTimelineRetargetTests {
         DockLayout.frame(for: state, geometry: phoneGeometry, carryingCoverFrom: nil)
     }
 
-    private static func transition(from frame: DockFrame, _ fromState: DockState, to toState: DockState) -> DockSequence {
+    private static func transition(
+        from frame: DockFrame, _ fromState: DockState, to toState: DockState
+    ) -> DockSequence {
         DockTimeline.transition(
             from: frame,
             fromState: fromState,
@@ -536,6 +577,7 @@ struct DockTimelineRetargetTests {
     private static func retarget(_ running: DockSequence, at elapsed: Double, to newState: DockState) -> DockSequence {
         let pruned = running.pruned(before: elapsed)
         let next = transition(from: pruned.frame(at: elapsed), running.finalState, to: newState)
+
         return pruned.retargeted(at: elapsed, with: next)
     }
 
@@ -547,21 +589,27 @@ struct DockTimelineRetargetTests {
         let running = Self.transition(from: Self.frame(for: .collapsed), .collapsed, to: .search)
         let retargeted = Self.retarget(running, at: 0.05, to: .siteSettings)
         #expect(largestChannelDifference(retargeted.frame(at: 0.05), running.frame(at: 0.05)) < 1e-9)
-        #expect(largestChannelDifference(retargeted.frame(at: retargeted.duration), Self.frame(for: .siteSettings)) < 1e-9)
+
+        #expect(
+            largestChannelDifference(retargeted.frame(at: retargeted.duration), Self.frame(for: .siteSettings)) < 1e-9)
     }
 
     @Test func searchRetargetedToSiteSettingsMidRiseIsContinuousAndEndsAtSiteSettings() {
         let running = Self.transition(from: Self.frame(for: .collapsed), .collapsed, to: .search)
         let retargeted = Self.retarget(running, at: 0.2, to: .siteSettings)
         #expect(largestChannelDifference(retargeted.frame(at: 0.2), running.frame(at: 0.2)) < 1e-9)
-        #expect(largestChannelDifference(retargeted.frame(at: retargeted.duration), Self.frame(for: .siteSettings)) < 1e-9)
+
+        #expect(
+            largestChannelDifference(retargeted.frame(at: retargeted.duration), Self.frame(for: .siteSettings)) < 1e-9)
     }
 
     @Test func searchRetargetedToSiteSettingsNearTheEndIsContinuousAndEndsAtSiteSettings() {
         let running = Self.transition(from: Self.frame(for: .collapsed), .collapsed, to: .search)
         let retargeted = Self.retarget(running, at: 0.4, to: .siteSettings)
         #expect(largestChannelDifference(retargeted.frame(at: 0.4), running.frame(at: 0.4)) < 1e-9)
-        #expect(largestChannelDifference(retargeted.frame(at: retargeted.duration), Self.frame(for: .siteSettings)) < 1e-9)
+
+        #expect(
+            largestChannelDifference(retargeted.frame(at: retargeted.duration), Self.frame(for: .siteSettings)) < 1e-9)
     }
 
     @Test func knowledgeRetargetedToCollapsedEarlyIsContinuousAndEndsCollapsed() {

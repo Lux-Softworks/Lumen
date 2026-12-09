@@ -44,6 +44,7 @@ struct CaptureQuality {
     static func evaluate(url: String, domain: String) -> CaptureQuality {
         let lowerDomain = domain.lowercased()
         let lowerURL = url.lowercased()
+
         for pattern in blockedDomainSubstrings {
             if lowerDomain.contains(pattern) || lowerURL.contains(pattern) {
                 return CaptureQuality(score: 0, shouldCapturePage: false, shouldCreateWebsite: false)

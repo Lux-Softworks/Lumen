@@ -36,7 +36,10 @@ struct WebsiteMoveTests {
     private func openPages() -> OpaquePointer? {
         var db: OpaquePointer?
         sqlite3_open(":memory:", &db)
-        sqlite3_exec(db, "CREATE TABLE pages (id TEXT PRIMARY KEY, website_id TEXT NOT NULL, topic_id TEXT)", nil, nil, nil)
+
+        sqlite3_exec(
+            db, "CREATE TABLE pages (id TEXT PRIMARY KEY, website_id TEXT NOT NULL, topic_id TEXT)", nil, nil, nil)
+
         sqlite3_exec(
             db,
             "INSERT INTO pages VALUES ('p1', 'site', 't_tech'), ('p2', 'site', 't_tech'), ('p3', 'other', 't_tech')",
@@ -53,7 +56,8 @@ struct WebsiteMoveTests {
 
         for (offset, value) in values.enumerated() {
             if let value {
-                sqlite3_bind_text(statement, Int32(offset + 1), value, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+                sqlite3_bind_text(
+                    statement, Int32(offset + 1), value, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
             } else {
                 sqlite3_bind_null(statement, Int32(offset + 1))
             }
@@ -65,6 +69,7 @@ struct WebsiteMoveTests {
     private func topicCounts(forWebsite websiteID: String, in db: OpaquePointer?) -> [(topicID: String, count: Int)] {
         var statement: OpaquePointer?
         defer { sqlite3_finalize(statement) }
+
         sqlite3_prepare_v2(
             db,
             "SELECT topic_id, COUNT(*) FROM pages WHERE website_id = '\(websiteID)' AND topic_id IS NOT NULL GROUP BY topic_id",
@@ -72,6 +77,7 @@ struct WebsiteMoveTests {
         )
 
         var counts: [(topicID: String, count: Int)] = []
+
         while sqlite3_step(statement) == SQLITE_ROW {
             counts.append((String(cString: sqlite3_column_text(statement, 0)), Int(sqlite3_column_int(statement, 1))))
         }

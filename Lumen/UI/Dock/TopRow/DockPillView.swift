@@ -45,10 +45,12 @@ final class DockPillView: UIView {
     func layout(openWidth: CGFloat) {
         let openBounds = CGRect(x: 0, y: 0, width: openWidth, height: PillState.height)
         let centre = CGPoint(x: openBounds.midX, y: openBounds.midY)
+
         for shape in [blurClip, fillView, ambientStrokeView] {
             shape.bounds = openBounds
             shape.center = centre
         }
+
         effectView.frame = openBounds
         tintFill.frame = openBounds
         effectMask.frame = openBounds
@@ -118,7 +120,9 @@ final class DockPillView: UIView {
 
     private static func ambientStrokeColor(tint: UIColor?, isIncognito: Bool) -> UIColor {
         guard let tint, !isIncognito else { return .clear }
+
         let opacity = ContrastForeground.isLight(tint) ? lightAmbientStrokeOpacity : darkAmbientStrokeOpacity
+
         return tint.withAlphaComponent(opacity)
     }
 }

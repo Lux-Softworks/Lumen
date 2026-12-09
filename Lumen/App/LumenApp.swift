@@ -33,6 +33,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         KeyboardWarmup.shared.whenWarmed {
             LaunchIntro.shared.keyboardWarmed()
         }
+
         return true
     }
 

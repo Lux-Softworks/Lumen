@@ -10,14 +10,17 @@ struct EnrichmentCancellationTests {
 
     @Test func cancelledEnrichmentPostsNoCompletionNotice() async {
         let counter = EnrichmentNoticeCounter()
+
         let observer = NotificationCenter.default.addObserver(
             forName: .knowledgeCaptured,
             object: nil,
             queue: nil
         ) { notification in
             guard notification.userInfo?["stage"] as? String == "enrichment" else { return }
+
             counter.count.withLock { $0 += 1 }
         }
+
         defer { NotificationCenter.default.removeObserver(observer) }
 
         let extracted = ExtractedContent(
@@ -29,8 +32,10 @@ struct EnrichmentCancellationTests {
             description: nil,
             siteName: nil
         )
+
         let enrichment = Task {
             withUnsafeCurrentTask { $0?.cancel() }
+
             await KnowledgeCaptureService.runEnrichment(
                 pageID: "cancelled-page",
                 extracted: extracted,

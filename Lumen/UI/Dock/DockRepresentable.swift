@@ -10,14 +10,16 @@ struct DockRepresentable: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> DockViewController {
         let controller = DockViewController(callbacks: callbacks)
         scrollLink.dock = controller
+
         return controller
     }
 
     func updateUIViewController(_ controller: DockViewController, context: Context) {
         let animation = context.transaction.animation
-        
+
         scrollLink.dock = controller
         controller.callbacks = callbacks
+
         controller.applyEnvironment(
             DockEnvironment(
                 palette: context.environment.palette,
@@ -25,6 +27,7 @@ struct DockRepresentable: UIViewControllerRepresentable {
             ),
             animation: animation
         )
+
         controller.apply(inputs, animation: animation)
     }
 }
@@ -57,6 +60,7 @@ final class DockCallbackRelay {
 
     func forwardingOpenKnowledgeSource() -> ((URL) -> Void)? {
         guard openKnowledgeSource != nil else { return nil }
+
         return { [self] url in openKnowledgeSource?(url) }
     }
 

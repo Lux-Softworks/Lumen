@@ -135,8 +135,8 @@ struct KnowledgePanelView: View {
     private static func keyboardAnimation(from notification: Notification) -> Animation {
         let duration = max(
             0.25, (notification.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double) ?? 0.25)
-        let curveRaw = (notification.userInfo?[UIResponder.keyboardAnimationCurveUserInfoKey] as? Int) ?? 7
 
+        let curveRaw = (notification.userInfo?[UIResponder.keyboardAnimationCurveUserInfoKey] as? Int) ?? 7
         switch UIView.AnimationCurve(rawValue: curveRaw) {
         case .easeIn: return .easeIn(duration: duration)
         case .easeOut: return .easeOut(duration: duration)

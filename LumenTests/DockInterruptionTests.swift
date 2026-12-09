@@ -12,6 +12,7 @@ struct DockInterruptionTests {
             DockTimedAction(offset: 0, action: .unfocusField),
             DockTimedAction(offset: 0.3, action: .submitSwap)
         ]
+
         #expect(DockInterruption.pan.deliverableActions(from: leftovers) == [.unfocusField, .submitSwap])
     }
 
@@ -21,6 +22,7 @@ struct DockInterruptionTests {
             DockTimedAction(offset: 0.5, action: .unfocusField),
             DockTimedAction(offset: 0.6, action: .submitSwap)
         ]
+
         let delivered = DockInterruption.sizeChange.deliverableActions(from: leftovers)
         #expect(delivered == [.focusField, .unfocusField, .submitSwap])
     }
@@ -30,6 +32,7 @@ struct DockInterruptionTests {
             DockTimedAction(offset: 0, action: .haptic(.snap)),
             DockTimedAction(offset: 0.3, action: .deactivateBody(.settings))
         ]
+
         #expect(DockInterruption.pan.deliverableActions(from: leftovers).isEmpty)
     }
 
@@ -38,6 +41,7 @@ struct DockInterruptionTests {
             DockTimedAction(offset: 0, action: .haptic(.soft)),
             DockTimedAction(offset: 0.3, action: .deactivateBody(.knowledge))
         ]
+
         #expect(DockInterruption.sizeChange.deliverableActions(from: leftovers).isEmpty)
     }
 }

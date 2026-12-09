@@ -5,6 +5,7 @@ enum FaviconService {
         let cache = NSCache<NSURL, UIImage>()
         cache.countLimit = 256
         cache.totalCostLimit = 16 * 1024 * 1024
+
         return cache
     }()
 
@@ -13,6 +14,7 @@ enum FaviconService {
         configuration.httpShouldSetCookies = false
         configuration.httpCookieAcceptPolicy = .never
         configuration.timeoutIntervalForRequest = 5
+
         return URLSession(configuration: configuration)
     }()
 
@@ -30,6 +32,7 @@ enum FaviconService {
 
     static func fetchFavicon(for pageURL: URL) async -> UIImage? {
         guard let url = faviconURL(for: pageURL) else { return nil }
+
         let key = url as NSURL
         if let cached = cache.object(forKey: key) { return cached }
         guard let (data, response) = try? await session.data(from: url) else { return nil }
@@ -37,19 +40,23 @@ enum FaviconService {
             return nil
         }
         guard let image = UIImage(data: data) else { return nil }
+
         let cost = data.count
         cache.setObject(image, forKey: key, cost: cost)
+
         return image
     }
 
     static func cachedFavicon(for pageURL: URL) -> UIImage? {
         guard let url = faviconURL(for: pageURL) else { return nil }
+
         return cache.object(forKey: url as NSURL)
     }
 
     static func prefetchFavicon(for pageURL: URL) {
         guard let url = faviconURL(for: pageURL) else { return }
         if cache.object(forKey: url as NSURL) != nil { return }
+
         Task.detached(priority: .background) {
             _ = await fetchFavicon(for: pageURL)
         }

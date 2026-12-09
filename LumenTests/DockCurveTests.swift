@@ -17,7 +17,8 @@ struct DockCurveTests {
     }
 
     @Test func stretchedBezierKeepsItsControlPoints() {
-        #expect(DockCurve.sheet.stretched(toSettleIn: 0.73) == .bezier(x1: 0.22, y1: 1, x2: 0.36, y2: 1, duration: 0.73))
+        #expect(
+            DockCurve.sheet.stretched(toSettleIn: 0.73) == .bezier(x1: 0.22, y1: 1, x2: 0.36, y2: 1, duration: 0.73))
     }
 
     @Test func sheetCurveMatchesItsBezierAtTheMidParameter() {
@@ -62,13 +63,14 @@ struct DockCurveTests {
         initialVelocity: Double = 0,
         duration: Double = 0.5
     ) -> DockCurve {
-        .physicalSpring(DockSpring(
-            mass: mass,
-            stiffness: stiffness,
-            damping: damping,
-            initialVelocity: initialVelocity,
-            duration: duration
-        ))
+        .physicalSpring(
+            DockSpring(
+                mass: mass,
+                stiffness: stiffness,
+                damping: damping,
+                initialVelocity: initialVelocity,
+                duration: duration
+            ))
     }
 
     @Test func underdampedSpringOvershootsLikeCoreAnimation() {
@@ -98,7 +100,8 @@ struct DockCurveTests {
     }
 
     @Test func keyboardFallbackMovesLikeTheSystemKeyboardSpring() {
-        #expect(DockCurve.keyboardFallback == Self.physicalSpring(mass: 3, stiffness: 1000, damping: 500, duration: 0.6))
+        #expect(
+            DockCurve.keyboardFallback == Self.physicalSpring(mass: 3, stiffness: 1000, damping: 500, duration: 0.6))
     }
 
     @Test func physicalSpringEndsExactlyAtItsDurationAsCoreAnimationDoes() {

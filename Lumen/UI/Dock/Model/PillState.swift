@@ -29,11 +29,13 @@ nonisolated enum PillState: Equatable {
 
     static func width(progress: CGFloat, closedWidth: CGFloat, openWidth: CGFloat) -> CGFloat {
         guard openWidth > closedWidth else { return max(0, openWidth) }
+
         return closedWidth + (openWidth - closedWidth) * clamped(progress)
     }
 
     static func edgeInset(progress: CGFloat, openWidth: CGFloat) -> CGFloat {
         let pillWidth = width(progress: progress, closedWidth: closedWidth, openWidth: openWidth)
+
         return (max(0, openWidth) - pillWidth) / 2
     }
 
@@ -44,12 +46,15 @@ nonisolated enum PillState: Equatable {
         restingInset: CGFloat
     ) -> CGFloat {
         guard openWidth > closedWidth else { return 0 }
+
         let inset = edgeInset(progress: progress, openWidth: openWidth)
+
         return inset + (glassLeadingInset - restingInset) * (1 - clamped(progress))
     }
 
     static func rampOpacity(progress: CGFloat, from start: CGFloat, to end: CGFloat) -> Double {
         guard start != end else { return progress >= end ? 1 : 0 }
+
         return Double(clamped((progress - start) / (end - start)))
     }
 

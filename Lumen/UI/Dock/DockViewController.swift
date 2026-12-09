@@ -85,12 +85,14 @@ final class DockViewController: UIViewController, UIGestureRecognizerDelegate {
         super.viewDidLoad()
         keyboardCurve = DockKeyboardSpring.measureAtStartup(in: view) ?? .keyboardFallback
         keyboardHeight = keyboardMemory.rememberedHeight
+
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(keyboardWillShow(_:)),
             name: UIResponder.keyboardWillShowNotification,
             object: nil
         )
+
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(keyboardWillHide(_:)),
@@ -104,17 +106,21 @@ final class DockViewController: UIViewController, UIGestureRecognizerDelegate {
         let previousHeight = geometry?.keyboardHeight
         recordKeyboardHeight(from: notification)
         handSheetToKeyboard(notification) { running, elapsed, geometry, isSubmitRunning in
-            DockKeyboardHandoff.sheetMove(of: running, at: elapsed, geometry: geometry, isSubmitRunning: isSubmitRunning)
+            DockKeyboardHandoff.sheetMove(
+                of: running, at: elapsed, geometry: geometry, isSubmitRunning: isSubmitRunning)
         }
         resizeRestingSheet(from: previousHeight)
     }
 
     @objc private func keyboardWillHide(_ notification: Notification) {
         adoptKeyboardCurve(from: notification)
+
         guard !isCatchingKeyboardHide else {
             caughtKeyboardHide = notification
+
             return
         }
+
         handSheetToHidingKeyboard(notification)
     }
 
@@ -130,11 +136,13 @@ final class DockViewController: UIViewController, UIGestureRecognizerDelegate {
         isCatchingKeyboardHide = false
         let caught = caughtKeyboardHide
         caughtKeyboardHide = nil
+
         return caught
     }
 
     private func adoptKeyboardCurve(from notification: Notification) {
         guard let measured = DockKeyboardSpring.measure(from: notification, in: view) else { return }
+
         keyboardCurve = measured
         geometry?.sheetCurve = measured
     }
@@ -152,7 +160,9 @@ final class DockViewController: UIViewController, UIGestureRecognizerDelegate {
     func applyEnvironment(_ environment: DockEnvironment, animation: Animation?) {
         callbackRelay.openKnowledgeSource = environment.openKnowledgeSource
         refreshForwardedCallbacks()
+
         guard isIncognitoPalette != environment.palette.isIncognito else { return }
+
         isIncognitoPalette = environment.palette.isIncognito
         hostEnvironment.palette = environment.palette
         animateIfNeeded(animation) { [rootView] in
@@ -173,12 +183,15 @@ final class DockViewController: UIViewController, UIGestureRecognizerDelegate {
         updateSurfaceOpacity(inputs, previous: previous, animation: animation)
         updateAmbientTint(inputs, previous: previous, animation: animation)
         updateCover(isVisible: inputs.isNavigationCoverVisible)
+
         if previous?.state != inputs.state {
             handleStateChange(to: inputs.state)
         }
+
         syncTrailingContent(animated: previous != nil)
         updateSuggestionsPosition()
         handleTabCount(inputs.tabCount, previous: previous?.tabCount)
+
         if let previous, inputs.unfocusRequest > previous.unfocusRequest {
             searchField?.unfocus()
         }
@@ -194,7 +207,9 @@ final class DockViewController: UIViewController, UIGestureRecognizerDelegate {
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         guard gestureRecognizer === panRecognizer else { return true }
         if let inputs, inputs.isTabOverlayVisible, inputs.state == .collapsed { return false }
+
         let velocity = panRecognizer.velocity(in: rootView)
+
         return abs(velocity.y) > abs(velocity.x)
     }
 
@@ -213,6 +228,7 @@ final class DockViewController: UIViewController, UIGestureRecognizerDelegate {
             DockSettingsBody(model: hostedModel, callbacks: callbacks)
         }
         let knowledgeHost = makeHost { [hostedModel] _ in DockKnowledgeBody(model: hostedModel) }
+
         let bodyHosts: [DockBody: UIHostingController<AnyView>] = [
             .suggestions: suggestionsHost,
             .settings: settingsHost,
@@ -221,14 +237,17 @@ final class DockViewController: UIViewController, UIGestureRecognizerDelegate {
         for host in bodyHosts.values {
             host.view.layer.opacity = 0
         }
+
         rootView.sheet.install(
             progress: progressHost.view,
             collapsedControls: collapsedControlsHost.view,
             bodies: bodyHosts.mapValues(\.view)
         )
+
         for host in [progressHost, collapsedControlsHost] + Array(bodyHosts.values) {
             host.didMove(toParent: self)
         }
+
         self.progressHost = progressHost
         self.collapsedControlsHost = collapsedControlsHost
         self.bodyHosts = bodyHosts
@@ -238,11 +257,14 @@ final class DockViewController: UIViewController, UIGestureRecognizerDelegate {
     private func makeHost<Content: View>(
         _ content: @escaping (DockCallbacks) -> Content
     ) -> UIHostingController<AnyView> {
-        let host = UIHostingController(rootView: AnyView(DockHostedRoot(environment: hostEnvironment, content: content)))
+        let host = UIHostingController(
+            rootView: AnyView(DockHostedRoot(environment: hostEnvironment, content: content)))
+
         host.safeAreaRegions = []
         host.sizingOptions = []
         host.view.backgroundColor = .clear
         addChild(host)
+
         return host
     }
 
@@ -251,11 +273,13 @@ final class DockViewController: UIViewController, UIGestureRecognizerDelegate {
         searchField = field
         field.onTextChange = { [weak self] text in
             guard let callbacks = self?.callbackRelay.callbacks else { return }
+
             callbacks.onTextChange(text)
             callbacks.onUserTyped?(text)
         }
         field.onReturn = { [weak self] in
             guard let callbacks = self?.callbackRelay.callbacks else { return }
+
             callbacks.onHaptic(.tap)
             callbacks.onSubmit()
         }
@@ -279,6 +303,7 @@ final class DockViewController: UIViewController, UIGestureRecognizerDelegate {
         trailingCluster.onClear = { [weak self] in self?.callbackRelay.callbacks.onTextChange("") }
         trailingCluster.onIncognito = { [weak self] in
             guard let callbacks = self?.callbackRelay.callbacks else { return }
+
             callbacks.onHaptic(.rigid)
             callbacks.onNewIncognitoTab?()
         }
@@ -296,6 +321,7 @@ final class DockViewController: UIViewController, UIGestureRecognizerDelegate {
 
     private func selectTypedRow() {
         guard hostedModel.activeRowId != DockHostedModel.typedRowId else { return }
+
         hostedModel.activeRowId = DockHostedModel.typedRowId
     }
 
@@ -321,13 +347,16 @@ final class DockViewController: UIViewController, UIGestureRecognizerDelegate {
 
     private func collapseForEscape() -> Bool {
         guard DockVoiceOver.isModal(dockState) else { return false }
+
         callbackRelay.callbacks.onRequestState(.collapsed)
+
         return true
     }
 
     private func refreshForwardedCallbacks() {
         let shape = callbackRelay.shape
         guard shape != forwardedShape else { return }
+
         forwardedShape = shape
         hostEnvironment.callbacks = callbackRelay.forwardingCallbacks()
         hostEnvironment.openKnowledgeSource = callbackRelay.forwardingOpenKnowledgeSource()
@@ -351,24 +380,30 @@ extension DockViewController {
         if hostedModel.text != inputs.text {
             hostedModel.text = inputs.text
         }
+
         if hostedModel.searchSuggestions != inputs.searchSuggestions {
             hostedModel.searchSuggestions = inputs.searchSuggestions
             resetActiveRowIfMissing(from: inputs.searchSuggestions)
         }
+
         if hostedModel.tabCount != inputs.tabCount {
             hostedModel.tabCount = inputs.tabCount
         }
+
         if hostedModel.isTabOverlayVisible != inputs.isTabOverlayVisible {
             hostedModel.isTabOverlayVisible = inputs.isTabOverlayVisible
         }
+
         if hostedModel.currentURL != inputs.currentURL {
             hostedModel.currentURL = inputs.currentURL
         }
+
         hostedModel.settingsInputs = inputs.settings
     }
 
     private func resetActiveRowIfMissing(from suggestions: [SearchSuggestion]) {
         guard let activeRowId = hostedModel.activeRowId, activeRowId != DockHostedModel.typedRowId else { return }
+
         if !suggestions.contains(where: { $0.id == activeRowId }) {
             hostedModel.activeRowId = DockHostedModel.typedRowId
         }
@@ -378,14 +413,17 @@ extension DockViewController {
         if progressModel.progress != inputs.progress {
             progressModel.progress = inputs.progress
         }
+
         if progressModel.isLoading != inputs.isLoading {
             progressModel.isLoading = inputs.isLoading
         }
+
         progressHost?.view.alpha = inputs.isTabOverlayVisible ? 0 : 1
     }
 
     private func updateSurfaceOpacity(_ inputs: DockInputs, previous: DockInputs?, animation: Animation?) {
         guard previous?.surfaceOpacity != inputs.surfaceOpacity else { return }
+
         let surface = rootView.sheet.surface
         let opacity = inputs.surfaceOpacity
         animateIfNeeded(previous == nil ? nil : animation) {
@@ -395,6 +433,7 @@ extension DockViewController {
 
     private func updateAmbientTint(_ inputs: DockInputs, previous: DockInputs?, animation: Animation?) {
         guard previous?.ambientTint != inputs.ambientTint else { return }
+
         let topRow = rootView.sheet.topRow
         let ambientTint = inputs.ambientTint
         animateIfNeeded(previous == nil ? nil : animation) {
@@ -404,6 +443,7 @@ extension DockViewController {
 
     private func updateCover(isVisible: Bool) {
         guard isVisible != isCoverVisible else { return }
+
         isCoverVisible = isVisible
         rootView.cover.isHidden = !isVisible
         coverChannelsLive = false
@@ -412,6 +452,7 @@ extension DockViewController {
 
     private func updateSuggestionsPosition() {
         guard let inputs else { return }
+
         rootView.sheet.moveSuggestions(haveInput: Self.suggestionsHaveInput(inputs))
     }
 
@@ -421,11 +462,13 @@ extension DockViewController {
 
     private func handleTabCount(_ tabCount: Int, previous: Int?) {
         guard let previous, previous > 0, tabCount == 0 else { return }
+
         deliver(forcesAsync: true) { $0.onRequestState(.search) }
     }
 
     private func handleSizeChange(_ size: CGSize) {
         guard size.width > 0, size.height > 0 else { return }
+
         let next = DockGeometry(
             screenWidth: size.width,
             screenHeight: size.height,
@@ -434,9 +477,11 @@ extension DockViewController {
             keyboardHeight: keyboardHeight
         )
         guard next != geometry else { return }
+
         let isFirstBounds = geometry == nil
         geometry = next
         layoutViews(for: next)
+
         if isFirstBounds {
             if let pendingState {
                 self.pendingState = nil
@@ -448,17 +493,20 @@ extension DockViewController {
     }
 
     private func magGlassSize() -> Double {
-        Double(DockScaledSize.magGlass.value { [traitCollection] base in
-            UIFontMetrics.default.scaledValue(for: base, compatibleWith: traitCollection)
-        })
+        Double(
+            DockScaledSize.magGlass.value { [traitCollection] base in
+                UIFontMetrics.default.scaledValue(for: base, compatibleWith: traitCollection)
+            })
     }
 
     private func layoutViews(for geometry: DockGeometry) {
         guard let inputs else {
             rootView.layout(for: geometry, suggestionsHaveInput: false)
             progressModel.width = CGFloat(geometry.screenWidth)
+
             return
         }
+
         rootView.layout(for: geometry, suggestionsHaveInput: Self.suggestionsHaveInput(inputs))
         progressModel.width = CGFloat(geometry.screenWidth)
     }
@@ -469,6 +517,7 @@ extension DockViewController {
         let settledState = pan == nil ? dockState : inputs?.state ?? dockState
         cancelPan()
         rest(at: deferredState ?? settledState, focusesField: false)
+
         for action in leftovers {
             performAction(action, forcesAsync: true)
         }
@@ -478,6 +527,7 @@ extension DockViewController {
 extension DockViewController {
     private func handleStateChange(to newState: DockState) {
         guard pan == nil || newState == dockState else { return }
+
         scrollScrub = nil
         transition(to: newState)
         pendingRelease = nil
@@ -485,6 +535,7 @@ extension DockViewController {
 
     private func transition(to newState: DockState) {
         let isSubmitRunning = runningIsSubmit && animator.isRunning
+
         let context = DockTransitionContext(
             currentState: dockState,
             layoutStatus: layoutStatus,
@@ -492,11 +543,13 @@ extension DockViewController {
             runningIsSubmit: isSubmitRunning,
             newState: newState
         )
+
         execute(DockTransitionPlanner.plan(for: context), newState: newState)
     }
 
     private var layoutStatus: DockLayoutStatus {
         if geometry == nil { return .awaitingBounds }
+
         return hasStarted ? .laidOut : .firstBounds
     }
 
@@ -504,21 +557,28 @@ extension DockViewController {
         if !hasStarted, plan == .launch || plan == .rest {
             guard LaunchIntro.shared.isFinished else {
                 awaitLaunchIntro(thenEnter: newState)
+
                 return
             }
+
             adoptWarmupKeyboardHeight()
         }
+
         guard let geometry else {
             pendingState = newState
+
             return
         }
+
         let reduceMotion = UIAccessibility.isReduceMotionEnabled
+
         switch plan {
         case .storePending, .absorb, .deferUntilSubmitEnds:
             break
         case .launch, .rest, .submit, .transition, .retarget:
             reclaimSheetFromKeyboard()
         }
+
         switch plan {
         case .storePending:
             pendingState = newState
@@ -539,6 +599,7 @@ extension DockViewController {
                 reduceMotion: reduceMotion,
                 content: trailingContent
             )
+
             start(submit, entering: newState)
         case .transition:
             let sequence: DockSequence
@@ -562,6 +623,7 @@ extension DockViewController {
                     content: trailingContent
                 )
             }
+
             start(sequence, entering: newState)
         case .retarget(let builder):
             retarget(with: builder, to: newState, geometry: geometry, reduceMotion: reduceMotion)
@@ -577,13 +639,15 @@ extension DockViewController {
         reduceMotion: Bool
     ) {
         guard let running = animator.sequence else { return }
+
         let elapsed = animator.elapsed
         let pruned = running.pruned(before: elapsed)
         let from = maskedCover(pruned.frame(at: elapsed))
         let next: DockSequence
         switch builder {
         case .submit:
-            next = DockTimeline.submit(from: from, geometry: geometry, reduceMotion: reduceMotion, content: trailingContent)
+            next = DockTimeline.submit(
+                from: from, geometry: geometry, reduceMotion: reduceMotion, content: trailingContent)
         case .transition:
             next = DockTimeline.transition(
                 from: from,
@@ -594,6 +658,7 @@ extension DockViewController {
                 content: trailingContent
             )
         }
+
         start(
             pruned.retargeted(at: elapsed, with: next),
             elapsedOffset: elapsed,
@@ -609,18 +674,22 @@ extension DockViewController {
         entering state: DockState
     ) {
         guard let geometry else { return }
+
         let isSubmit = state == .submittingSearch
         enter(state)
         activateBodies(shownIn: sequence.finalFrame)
         progressModel.cornerRadius = CGFloat(sequence.finalFrame[.sheetCornerRadius])
         dockState = sequence.finalState
         runningIsSubmit = isSubmit
+
         if isSubmit && isCoverVisible {
             coverChannelsLive = true
         }
+
         submitEndScheduler.cancelAll()
         let lead = DockKeyboardHandoff.lead(of: sequence.actions, timeBase: timeBase, isSubmit: isSubmit)
         let caughtHide = lead.unfocusesFirst ? unfocusCatchingKeyboardHide() : nil
+
         animator.commit(
             sequence,
             elapsedOffset: elapsedOffset,
@@ -628,15 +697,18 @@ extension DockViewController {
             geometry: geometry,
             targets: layerTargets()
         )
+
         if let caughtHide {
             handSheetToHidingKeyboard(caughtHide)
         }
+
         panRecognizer.isEnabled = !isSubmit
         unfiredActions = lead.remaining
         let origin = animator.origin
         clock.run(lead.remaining, origin: origin) { [weak self] action in
             self?.performAction(action, forcesAsync: false)
         }
+
         if isSubmit {
             submitEndScheduler.schedule(at: origin + sequence.duration) { [weak self] in
                 self?.finishSubmit()
@@ -646,24 +718,28 @@ extension DockViewController {
 
     private func rest(at state: DockState, focusesField: Bool) {
         guard let geometry else { return }
+
         clock.cancel()
         submitEndScheduler.cancelAll()
         unfiredActions = []
         runningIsSubmit = false
         deferredState = nil
         panRecognizer.isEnabled = true
+
         let frame = DockLayout.frame(
             for: state,
             geometry: geometry,
             carryingCoverFrom: currentFrame(),
             content: trailingContent
         )
+
         enter(state)
         dockState = state
         setBodies(activeIn: frame)
         progressModel.cornerRadius = CGFloat(frame[.sheetCornerRadius])
         animator.present(frame, geometry: geometry, targets: layerTargets())
         renderTrailingContent(fadeOffset: 0, animatesIncognito: false)
+
         if focusesField {
             searchField?.focus()
         }
@@ -671,7 +747,9 @@ extension DockViewController {
 
     private var trailingContent: DockTrailingContent {
         guard let inputs else { return .empty }
+
         let cluster = rootView.sheet.topRow.trailingCluster
+
         return DockTrailingContent(
             hasText: !inputs.text.isEmpty,
             incognitoLabelShare: cluster.incognitoLabelShare(isIncognitoActive: inputs.isIncognitoActive)
@@ -680,7 +758,9 @@ extension DockViewController {
 
     private func syncTrailingContent(animated: Bool) {
         guard let inputs else { return }
-        let animatesIncognito = animated
+
+        let animatesIncognito =
+            animated
             && inputs.isIncognitoActive != rootView.sheet.topRow.trailingCluster.isIncognitoActive
             && !UIAccessibility.isReduceMotionEnabled
         let fadeOffset = shiftTrailingContent()
@@ -689,11 +769,17 @@ extension DockViewController {
 
     private func shiftTrailingContent() -> Double {
         guard let geometry, hasStarted, pan == nil, let current = animator.currentFrame else { return 0 }
+
         let running = animator.isRunning ? animator.sequence : nil
-        let target = DockLayout.frame(for: dockState, geometry: geometry, carryingCoverFrom: nil, content: trailingContent)
+
+        let target = DockLayout.frame(
+            for: dockState, geometry: geometry, carryingCoverFrom: nil, content: trailingContent)
+
         let shift = DockLayout.trailingContentShift(from: running?.finalFrame ?? current, to: target)
         guard !shift.isEmpty else { return 0 }
+
         let shifted = current.offsetting(shift)
+
         if let running {
             animator.commit(
                 running.offsetting(shift),
@@ -705,16 +791,21 @@ extension DockViewController {
         } else {
             animator.present(maskedCover(shifted), geometry: geometry, targets: layerTargets())
         }
+
         let before = DockAppearance.make(frame: current, geometry: geometry)
         let after = DockAppearance.make(frame: shifted, geometry: geometry)
+
         return after[.searchTextEncroachment] - before[.searchTextEncroachment]
     }
 
     private func renderTrailingContent(fadeOffset: Double, animatesIncognito: Bool) {
         guard let inputs else { return }
-        let editingFieldWidth = geometry.map {
-            DockTopRowLayout.fieldLimit(for: dockState, geometry: $0, content: trailingContent).visibleWidth
-        } ?? 0
+
+        let editingFieldWidth =
+            geometry.map {
+                DockTopRowLayout.fieldLimit(for: dockState, geometry: $0, content: trailingContent).visibleWidth
+            } ?? 0
+
         rootView.sheet.topRow.applyTrailingContent(
             isIncognitoActive: inputs.isIncognitoActive,
             editingFieldWidth: CGFloat(editingFieldWidth),
@@ -725,12 +816,17 @@ extension DockViewController {
 
     private func awaitLaunchIntro(thenEnter state: DockState) {
         pendingState = state
+
         guard !isAwaitingLaunchIntro else { return }
+
         isAwaitingLaunchIntro = true
         LaunchIntro.shared.whenFinished { [weak self] in
             guard let self else { return }
+
             isAwaitingLaunchIntro = false
+
             guard let pendingState else { return }
+
             self.pendingState = nil
             handleStateChange(to: pendingState)
         }
@@ -744,8 +840,11 @@ extension DockViewController {
     private func finishSubmit() {
         runningIsSubmit = false
         panRecognizer.isEnabled = true
+
         guard let deferred = deferredState else { return }
+
         deferredState = nil
+
         let context = DockTransitionContext(
             currentState: dockState,
             layoutStatus: .laidOut,
@@ -753,6 +852,7 @@ extension DockViewController {
             runningIsSubmit: false,
             newState: deferred
         )
+
         execute(DockTransitionPlanner.plan(for: context), newState: deferred)
     }
 
@@ -773,11 +873,12 @@ extension DockViewController {
 
     private func announce(_ focus: DockVoiceOverFocus) {
         guard UIAccessibility.isVoiceOverRunning else { return }
+
         let notification: UIAccessibility.Notification = focus == .collapsedControls ? .layoutChanged : .screenChanged
 
         DispatchQueue.main.async { [weak self] in
             guard let self, let element = voiceOverElement(for: focus) else { return }
-            
+
             UIAccessibility.post(notification: notification, argument: element)
         }
     }
@@ -827,16 +928,20 @@ extension DockViewController {
 
     private func maskedCover(_ frame: DockFrame) -> DockFrame {
         guard !coverChannelsLive else { return frame }
+
         var masked = frame
+
         for channel in DockChannel.coverChannels {
             masked[channel] = 0
         }
+
         return masked
     }
 
     private func layerTargets() -> [DockProperty: [DockLayerTarget]] {
         let sheet = rootView.sheet
         let surface = sheet.surface
+
         var targets: [DockProperty: [DockLayerTarget]] = [
             .backdropAlpha: [.opacity(of: rootView.backdrop.layer)],
             .sheetY: [.translationY(of: sheet.layer)],
@@ -851,16 +956,21 @@ extension DockViewController {
             .coverY: [.translationY(of: rootView.cover.layer)],
             .coverDarkness: [.opacity(of: rootView.cover.darknessOverlay.layer)]
         ]
+
         for body in DockBody.allCases {
             guard let host = bodyHosts[body] else { continue }
+
             targets[body.alphaProperty] = [.opacity(of: host.view.layer)]
         }
+
         if let collapsedControlsHost {
             targets[.collapsedControlsAlpha] = [.opacity(of: collapsedControlsHost.view.layer)]
         }
+
         if keyboardSheetAnimator != nil {
             targets[.sheetY] = nil
         }
+
         return targets.merging(sheet.topRow.layerTargets()) { sheetTargets, rowTargets in sheetTargets + rowTargets }
     }
 
@@ -868,7 +978,9 @@ extension DockViewController {
         if let index = unfiredActions.firstIndex(where: { $0.action == action }) {
             unfiredActions.remove(at: index)
         }
+
         DockSignposts.actionPerformed(action)
+
         switch action {
         case .focusField:
             searchField?.focus()
@@ -890,10 +1002,13 @@ extension DockViewController {
     private func deliver(forcesAsync: Bool, _ call: @escaping (DockCallbacks) -> Void) {
         guard isApplying || forcesAsync else {
             call(callbackRelay.callbacks)
+
             return
         }
+
         DispatchQueue.main.async { [weak self] in
             guard let callbacks = self?.callbackRelay.callbacks else { return }
+
             call(callbacks)
         }
     }
@@ -902,17 +1017,21 @@ extension DockViewController {
 extension DockViewController {
     private func recordKeyboardHeight(from notification: Notification) {
         guard dockState == .search,
-              let endFrame = (notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue
+            let endFrame = (notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue
         else { return }
+
         recordKeyboardHeight(screenFrame: endFrame)
     }
 
     private func adoptWarmupKeyboardHeight() {
         let rememberedHeight = Int(keyboardHeight ?? 0)
+
         if let warmupFrame = KeyboardWarmup.shared.keyboardEndFrame {
             recordKeyboardHeight(screenFrame: warmupFrame)
         }
+
         let launchHeight = Int(keyboardHeight ?? 0)
+
         Self.keyboardLogger.info(
             "launch keyboard height \(launchHeight, privacy: .public), remembered \(rememberedHeight, privacy: .public)"
         )
@@ -920,17 +1039,22 @@ extension DockViewController {
 
     private func recordKeyboardHeight(screenFrame endFrame: CGRect) {
         guard let screenSpace = view.window?.screen.coordinateSpace else { return }
+
         let localFrame = view.convert(endFrame, from: screenSpace)
+
         let overlap = DockKeyboardHandoff.keyboardOverlap(
             keyboardTop: Double(localFrame.minY),
             viewBottom: Double(view.bounds.maxY)
         )
+
         keyboardHeight = overlap > 0 ? overlap : nil
         geometry?.keyboardHeight = keyboardHeight
+
         rootView.sheet.adoptKeyboardHeight(
             keyboardHeight,
             suggestionsHaveInput: inputs.map(Self.suggestionsHaveInput) ?? false
         )
+
         keyboardMemory.remember(height: overlap)
         Self.keyboardLogger.info("keyboard height measured \(Int(overlap), privacy: .public)")
     }
@@ -940,34 +1064,42 @@ extension DockViewController {
         planMove: (DockSequence, Double, DockGeometry, Bool) -> DockSheetMove?
     ) {
         guard keyboardSheetAnimator == nil, pan == nil, !UIAccessibility.isReduceMotionEnabled,
-              let geometry, animator.isRunning, let running = animator.sequence,
-              let keyboardAnimation = DockKeyboardAnimation(
-                  userInfo: notification.userInfo ?? [:],
-                  durationKey: UIResponder.keyboardAnimationDurationUserInfoKey
-              )
+            let geometry, animator.isRunning, let running = animator.sequence,
+            let keyboardAnimation = DockKeyboardAnimation(
+                userInfo: notification.userInfo ?? [:],
+                durationKey: UIResponder.keyboardAnimationDurationUserInfoKey
+            )
         else { return }
+
         let elapsed = animator.elapsed
         guard let move = planMove(running, elapsed, geometry, runningIsSubmit) else { return }
-        let followed = running.replacingMotion(of: .sheetVisibleHeight, from: elapsed, to: move.to, curve: keyboardCurve)
+
+        let followed = running.replacingMotion(
+            of: .sheetVisibleHeight, from: elapsed, to: move.to, curve: keyboardCurve)
+
         let startY = DockAppearance.make(frame: running.frame(at: elapsed), geometry: geometry)[.sheetY]
         let targetY = DockAppearance.make(frame: followed.finalFrame, geometry: geometry)[.sheetY]
         let sheet = rootView.sheet
         UIView.performWithoutAnimation {
             sheet.transform = CGAffineTransform(translationX: 0, y: CGFloat(startY))
         }
+
         let sheetAnimator = UIViewPropertyAnimator(
             duration: keyboardAnimation.duration,
             timingParameters: Self.timingParameters(for: keyboardCurve)
         )
+
         sheetAnimator.addAnimations {
             sheet.transform = CGAffineTransform(translationX: 0, y: CGFloat(targetY))
         }
         sheetAnimator.addCompletion { [weak self, weak sheetAnimator] _ in
             guard let self, let sheetAnimator, sheetAnimator === keyboardSheetAnimator else { return }
+
             finishKeyboardSheet()
         }
         keyboardSheetAnimator = sheetAnimator
         sheetAnimator.startAnimation()
+
         animator.commit(
             followed,
             elapsedOffset: elapsed,
@@ -995,8 +1127,11 @@ extension DockViewController {
 
     private func finishKeyboardSheet() {
         keyboardSheetAnimator = nil
+
         guard let geometry, animator.isRunning, let running = animator.sequence else { return }
+
         let elapsed = animator.elapsed
+
         animator.commit(
             running.replacingMotion(
                 of: .sheetVisibleHeight,
@@ -1013,16 +1148,20 @@ extension DockViewController {
 
     private func reclaimSheetFromKeyboard() {
         guard let sheetAnimator = keyboardSheetAnimator, let geometry else { return }
+
         keyboardSheetAnimator = nil
         let current = animator.currentFrame ?? DockFrame([:])
         sheetAnimator.stopAnimation(true)
+
         let height = DockKeyboardHandoff.visibleHeight(
             sheetY: Double(rootView.sheet.transform.ty),
             dockOffset: current[.dockOffset],
             screenHeight: geometry.screenHeight
         )
+
         if animator.isRunning, let running = animator.sequence {
             let elapsed = animator.elapsed
+
             animator.commit(
                 running.replacingMotion(of: .sheetVisibleHeight, from: elapsed, to: height, curve: .instant),
                 elapsedOffset: elapsed,
@@ -1039,9 +1178,10 @@ extension DockViewController {
 
     private func resizeRestingSheet(from previousHeight: Double?) {
         guard let geometry, hasStarted, dockState == .search, inputs?.state == .search,
-              geometry.keyboardHeight != previousHeight,
-              pan == nil, keyboardSheetAnimator == nil, !animator.isRunning
+            geometry.keyboardHeight != previousHeight,
+            pan == nil, keyboardSheetAnimator == nil, !animator.isRunning
         else { return }
+
         let resize = DockTimeline.keyboardResize(
             from: currentFrame(),
             geometry: geometry,
@@ -1049,6 +1189,7 @@ extension DockViewController {
             content: trailingContent
         )
         guard !resize.segments.isEmpty else { return }
+
         start(resize, entering: .search)
     }
 }
@@ -1076,12 +1217,15 @@ private struct DockPanSession {
 extension DockViewController {
     @objc private func handlePan(_ recognizer: UIPanGestureRecognizer) {
         let translation = Double(recognizer.translation(in: rootView).y)
+
         switch recognizer.state {
         case .began, .changed:
             if pan == nil {
                 guard abs(translation) >= DockPan.minimumDistance else { return }
+
                 beginPan()
             }
+
             updatePan(translation: translation)
         case .ended:
             endPan(translation: translation, velocity: Double(recognizer.velocity(in: rootView).y))
@@ -1094,6 +1238,7 @@ extension DockViewController {
 
     private func beginPan() {
         guard let geometry else { return }
+
         reclaimSheetFromKeyboard()
         clock.cancel()
         let leftovers = DockInterruption.pan.deliverableActions(from: unfiredActions)
@@ -1103,6 +1248,7 @@ extension DockViewController {
         setBodies(activeIn: frame)
         pendingRelease = nil
         pan = DockPanSession(startFrame: frame, startState: dockState)
+
         for action in leftovers {
             performAction(action, forcesAsync: true)
         }
@@ -1110,29 +1256,35 @@ extension DockViewController {
 
     private func updatePan(translation: Double) {
         guard var session = pan, let geometry else { return }
+
         let expandedHeight = session.expandedHeight(geometry: geometry)
         let start = session.startFrame
         let startHeight = start[.sheetVisibleHeight]
+
         let visibleHeight = DockPan.visibleHeight(
             translation: translation,
             startHeight: startHeight,
             isExpanded: session.isExpanded,
             expandedHeight: expandedHeight
         )
+
         var frame = start
         frame[.sheetVisibleHeight] = visibleHeight
+
         frame[.sheetCornerRadius] = DockPan.cornerRadius(
             visibleHeight: visibleHeight,
             startHeight: startHeight,
             startCornerRadius: start[.sheetCornerRadius],
             expandedHeight: expandedHeight
         )
+
         frame[.pillProgress] = DockPan.progress(
             visibleHeight: visibleHeight,
             startHeight: startHeight,
             startProgress: start[.pillProgress],
             expandedHeight: expandedHeight
         )
+
         if session.isExpanded && translation > 0 {
             frame[.pillWidthProgress] = DockPan.progress(
                 visibleHeight: visibleHeight,
@@ -1141,16 +1293,20 @@ extension DockViewController {
                 expandedHeight: expandedHeight
             )
         }
+
         animator.present(frame, geometry: geometry, targets: layerTargets())
+
         if !session.hasDismissedKeyboard && DockPan.dismissesKeyboard(translation: translation) {
             session.hasDismissedKeyboard = true
             searchField?.unfocus()
         }
+
         pan = session
     }
 
     private func endPan(translation: Double, velocity: Double) {
         guard let session = pan, let geometry else { return }
+
         pan = nil
         let expands = DockPan.shouldExpand(translation: translation, velocity: velocity, isExpanded: session.isExpanded)
         let target = DockPan.releaseTarget(startState: session.startState, expands: expands, appState: inputs?.state)
@@ -1158,12 +1314,16 @@ extension DockViewController {
         if !session.isExpanded && expands {
             callbackRelay.callbacks.onTextChange("")
         }
-        
+
         guard target == session.startState || inputs?.state == target else {
-            pendingRelease = DockPendingRelease(target: target, startState: session.startState, fingerVelocity: velocity)
+            pendingRelease = DockPendingRelease(
+                target: target, startState: session.startState, fingerVelocity: velocity)
+
             performAction(.requestState(target), forcesAsync: false)
+
             return
         }
+
         let sequence = DockTimeline.release(
             from: currentFrame(),
             to: target,
@@ -1173,11 +1333,13 @@ extension DockViewController {
             reduceMotion: UIAccessibility.isReduceMotionEnabled,
             content: trailingContent
         )
+
         start(sequence, entering: target)
     }
 
     private func cancelPan() {
         guard pan != nil else { return }
+
         pan = nil
         panRecognizer.isEnabled = false
         panRecognizer.isEnabled = true
@@ -1188,32 +1350,42 @@ extension DockViewController {
     func pageScrolled(to offset: Double, by delta: Double, maxOffset: Double, isDragging: Bool) {
         guard let geometry, hasStarted, pan == nil, dockState == .collapsed || dockState == .hidden else {
             scrollScrub = nil
+
             return
         }
+
         if scrollScrub == nil && isDragging {
             beginScrollScrub(geometry: geometry)
         }
+
         guard let scrub = scrollScrub else {
             revealNearTop(offset: offset)
+
             return
         }
+
         let next = scrub.scrolled(to: offset, by: delta, maxOffset: maxOffset)
         scrollScrub = next
+
         guard next != scrub else { return }
+
         let frame = next.frame(geometry: geometry, carryingCoverFrom: currentFrame(), content: trailingContent)
         animator.present(frame, geometry: geometry, targets: layerTargets())
     }
 
     func pageReleased(velocity: Double, at offset: Double) {
         guard let scrub = scrollScrub, let geometry else { return }
+
         scrollScrub = nil
         let target = scrub.released(pageVelocity: velocity, at: offset)
         let startState = dockState
         guard target == startState || inputs?.state == target else {
             pendingRelease = DockPendingRelease(target: target, startState: startState, fingerVelocity: velocity)
             performAction(.requestState(target), forcesAsync: false)
+
             return
         }
+
         let sequence = DockTimeline.release(
             from: currentFrame(),
             to: target,
@@ -1223,13 +1395,17 @@ extension DockViewController {
             reduceMotion: UIAccessibility.isReduceMotionEnabled,
             content: trailingContent
         )
+
         start(sequence, entering: target)
     }
 
     private func beginScrollScrub(geometry: DockGeometry) {
         let frame = currentFrame()
-        let resting = DockLayout.frame(for: dockState, geometry: geometry, carryingCoverFrom: frame, content: trailingContent)
+
+        let resting = DockLayout.frame(
+            for: dockState, geometry: geometry, carryingCoverFrom: frame, content: trailingContent)
         guard DockScrollHide.isStripMotion(from: frame, to: resting) else { return }
+
         clock.cancel()
         let leftovers = DockInterruption.pan.deliverableActions(from: unfiredActions)
         unfiredActions = []
@@ -1237,6 +1413,7 @@ extension DockViewController {
         setBodies(activeIn: frame)
         pendingRelease = nil
         scrollScrub = DockScrollHide(visibleHeight: frame[.sheetVisibleHeight])
+
         for action in leftovers {
             performAction(action, forcesAsync: true)
         }
@@ -1244,6 +1421,7 @@ extension DockViewController {
 
     private func revealNearTop(offset: Double) {
         guard offset < DockScrollHide.revealZone, dockState == .hidden, inputs?.state == .hidden else { return }
+
         performAction(.requestState(.collapsed), forcesAsync: false)
     }
 }

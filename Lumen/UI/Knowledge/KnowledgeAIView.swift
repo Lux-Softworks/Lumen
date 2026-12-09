@@ -49,6 +49,7 @@ struct KnowledgeAIView: View {
             NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)
         ) { notification in
             guard let frame = notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+
             let height = max(0, frame.height - safeAreaBottom)
             withAnimation(Self.keyboardAnimation(from: notification)) { keyboardHeight = height }
         }
@@ -70,6 +71,7 @@ struct KnowledgeAIView: View {
                 size: 38,
                 phase: viewModel.isModelLoading ? .spinning : viewModel.sparklePhase
             )
+
             Text("Ask about what you've read")
                 .font(.system(size: idleLabelSize, weight: .semibold))
                 .foregroundStyle(palette.text.opacity(0.28))
@@ -156,6 +158,7 @@ struct KnowledgeAIView: View {
                         .disabled(viewModel.isModelLoading)
                         .onSubmit {
                             guard canSend else { return }
+
                             isFocused = false
                             Haptics.fire(.tap)
                             Task { await viewModel.send() }
@@ -228,6 +231,7 @@ struct KnowledgeAIView: View {
 
     private var hasVisibleStreamOutput: Bool {
         guard let last = viewModel.messages.last, last.isStreaming else { return false }
+
         return !last.text.isEmpty
     }
 
@@ -244,8 +248,8 @@ struct KnowledgeAIView: View {
     private static func keyboardAnimation(from notification: Notification) -> Animation {
         let duration = max(
             0.25, (notification.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double) ?? 0.25)
-        let curveRaw = (notification.userInfo?[UIResponder.keyboardAnimationCurveUserInfoKey] as? Int) ?? 7
 
+        let curveRaw = (notification.userInfo?[UIResponder.keyboardAnimationCurveUserInfoKey] as? Int) ?? 7
         switch UIView.AnimationCurve(rawValue: curveRaw) {
         case .easeIn: return .easeIn(duration: duration)
         case .easeOut: return .easeOut(duration: duration)
@@ -341,6 +345,7 @@ private struct ChatBubbleView: View {
             color = AppTheme.Colors.danger.opacity(0.8)
             icon = "xmark.octagon.fill"
         }
+
         return HStack(spacing: 5) {
             Image(systemName: icon)
                 .font(.system(size: matchIconSize, weight: .semibold))
@@ -387,17 +392,20 @@ private struct ChatBubbleView: View {
                 .font(.system(size: sourceLabelSize, weight: .medium))
                 .foregroundStyle(palette.text.opacity(0.35))
                 .lineLimit(1)
+
             if let title = source.title, !title.isEmpty {
                 Text("· \(title)")
                     .font(.system(size: sourceLabelSize))
                     .foregroundStyle(palette.text.opacity(0.2))
                     .lineLimit(1)
             }
+
             if isLink {
                 Image(systemName: "arrow.up.right")
                     .font(.system(size: sourceLabelSize, weight: .medium))
                     .foregroundStyle(palette.text.opacity(0.2))
             }
+
             Spacer(minLength: 0)
         }
     }
@@ -470,6 +478,7 @@ private struct StreamingText: View {
                         PixelSparkleMarker(color: palette.accent.opacity(0.8))
                             .padding(.top, 3)
                     }
+
                     WordFlowLayout(wordSpacing: 4, lineSpacing: 5) {
                         ForEach(Array(line.tokens.enumerated()), id: \.offset) { i, token in
                             FadingWord(
@@ -509,12 +518,14 @@ private struct StreamingText: View {
 
         func flushProse() {
             guard !proseAccum.isEmpty else { return }
+
             let (lines, consumed) = linesFrom(proseAccum, startIndex: globalOffset)
             if !lines.isEmpty {
                 blocks.append(.prose(id: blockID, lines: lines))
                 blockID += 1
                 globalOffset += consumed
             }
+
             proseAccum.removeAll()
         }
 
@@ -525,6 +536,7 @@ private struct StreamingText: View {
                 blocks.append(.code(id: blockID, body: body))
                 blockID += 1
             }
+
             codeAccum.removeAll()
         }
 
@@ -538,8 +550,10 @@ private struct StreamingText: View {
                     flushProse()
                     inFence = true
                 }
+
                 continue
             }
+
             if inFence {
                 codeAccum.append(rawLine)
             } else {
@@ -552,6 +566,7 @@ private struct StreamingText: View {
         } else {
             flushProse()
         }
+
         return blocks
     }
 
@@ -559,20 +574,25 @@ private struct StreamingText: View {
         var lines: [Line] = []
         var offset = startIndex
         var id = 0
+
         for rawLine in rawLines {
             let trimmedLine = rawLine.trimmingCharacters(in: .whitespaces)
             guard !trimmedLine.isEmpty else { continue }
+
             var content = trimmedLine
             var isBullet = false
+
             if content.hasPrefix("- ") || content.hasPrefix("• ") || content.hasPrefix("* ") {
                 content = String(content.dropFirst(2))
                 isBullet = true
             }
+
             let tokens = tokenize(content)
             lines.append(Line(id: id, tokens: tokens, isBullet: isBullet, startIndex: offset))
             offset += tokens.count
             id += 1
         }
+
         return (lines, offset - startIndex)
     }
 
@@ -581,10 +601,12 @@ private struct StreamingText: View {
         let segments = raw.components(separatedBy: "**")
         for (i, segment) in segments.enumerated() {
             let bold = !i.isMultiple(of: 2)
+
             for word in segment.split(whereSeparator: { $0.isWhitespace }) {
                 tokens.append((String(word), bold))
             }
         }
+
         return tokens
     }
 }
@@ -647,6 +669,7 @@ private struct WordFlowLayout: Layout {
                 y += rowHeight + lineSpacing
                 rowHeight = 0
             }
+
             positions.append(CGPoint(x: x, y: y))
             rowHeight = max(rowHeight, size.height)
             x += size.width + wordSpacing
@@ -683,6 +706,7 @@ private struct RevealText: View {
         let indexed = blocks.map { block -> IndexedBlock in
             let start = offset
             offset += block.tokens.count
+
             return IndexedBlock(block: block, startIndex: start)
         }
         let totalTokens = offset
@@ -695,6 +719,7 @@ private struct RevealText: View {
                 animatedContent(indexed: indexed)
                     .task(id: text) {
                         try? await Task.sleep(nanoseconds: UInt64(finalDelay * 1_000_000_000))
+
                         if !Task.isCancelled { revealComplete = true }
                     }
             }
@@ -764,6 +789,7 @@ private struct RevealText: View {
             }
 
             let tokens = tokenizeLine(content)
+
             return LineBlock(tokens: tokens, isBullet: isBullet)
         }
     }
@@ -773,12 +799,16 @@ private struct RevealText: View {
         let segments = raw.components(separatedBy: "**")
         for (i, segment) in segments.enumerated() {
             guard !segment.isEmpty else { continue }
+
             let bold = !i.isMultiple(of: 2)
+
             for word in segment.split(whereSeparator: { $0.isWhitespace }) {
                 tokens.append(WordToken(word: String(word), bold: bold))
             }
         }
+
         var merged: [WordToken] = []
+
         for token in tokens {
             if token.word.allSatisfy({ $0.isPunctuation || $0.isSymbol }) && !merged.isEmpty {
                 let prev = merged.removeLast()
@@ -787,6 +817,7 @@ private struct RevealText: View {
                 merged.append(token)
             }
         }
+
         return merged
     }
 }
@@ -848,6 +879,7 @@ private struct PixelSparkleMarker: View {
             let cell = canvasSize.width / 7
             let dot = cell * 0.82
             let inset = (cell - dot) / 2
+
             for (row, columns) in Self.layout.enumerated() {
                 for col in columns {
                     let rect = CGRect(
@@ -856,6 +888,7 @@ private struct PixelSparkleMarker: View {
                         width: dot,
                         height: dot
                     )
+
                     ctx.fill(Path(roundedRect: rect, cornerRadius: dot * 0.3), with: .color(color))
                 }
             }
@@ -881,6 +914,7 @@ private struct ThreeDotsView: View {
         }
         .task {
             guard !reduceMotion else { return }
+
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 450_000_000)
                 phase = (phase + 1) % 3
@@ -946,14 +980,18 @@ private struct LumenSparkleMatrix: View {
             [3],
             [3]
         ]
+
         var result: [(CGFloat, CGFloat)] = []
+
         for (row, cols) in layout.enumerated() {
             let y = (CGFloat(row) - 3) / 3
+
             for col in cols {
                 let x = (CGFloat(col) - 3) / 3
                 result.append((x, y))
             }
         }
+
         return result
     }()
 
@@ -965,9 +1003,11 @@ private struct LumenSparkleMatrix: View {
 
     private static let dotPathPositions: [[Int]] = {
         var arr: [[Int]] = Array(repeating: [], count: LumenSparkleMatrix.dotPositions.count)
+
         for (i, idx) in LumenSparkleMatrix.pathOrder.enumerated() {
             arr[idx].append(i)
         }
+
         return arr
     }()
 
@@ -999,6 +1039,7 @@ private struct LumenSparkleMatrix: View {
             if !reduceMotion {
                 unlockStartedAt = Date()
             }
+
             Haptics.fire(.success)
         } else if newPhase == .spinning {
             unlockStartedAt = nil
@@ -1093,9 +1134,11 @@ private struct LumenSparkleMatrix: View {
         case .collapsing:
             if u < 0.3 {
                 let t = u / 0.3
+
                 return orbitOp + (1.0 - orbitOp) * easeOutCubic(t)
             } else {
                 let t = (u - 0.3) / 0.7
+
                 return 1.0 - (1.0 - ambientOp) * easeOutCubic(t)
             }
         case .idle:
@@ -1107,19 +1150,23 @@ private struct LumenSparkleMatrix: View {
         let pathLen = Double(Self.pathOrder.count)
         let positions = Self.dotPathPositions[dotIndex]
         var maxTail = 0.0
+
         for p in positions {
             var forward = head - Double(p)
             if forward < 0 { forward += pathLen }
+
             if forward < Self.tailLength {
                 let f = 1 - forward / Self.tailLength
                 if f > maxTail { maxTail = f }
             }
         }
+
         return Self.baseOpacity + (1 - Self.baseOpacity) * maxTail
     }
 
     private func easeOutCubic(_ t: Double) -> Double {
         let p = 1 - t
+
         return 1 - p * p * p
     }
 }

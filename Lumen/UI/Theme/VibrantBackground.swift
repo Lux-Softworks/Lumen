@@ -76,6 +76,7 @@ struct VibrantBackground: View {
     private var lightBlobs: [BlobSpec] {
         let heroColor = pageThemeColor == nil ? AppTheme.Colors.accent : ambientPalette.glow
         let secondaryColor = pageThemeColor == nil ? AppTheme.Colors.secondaryAccent : ambientPalette.tint
+
         return [
             BlobSpec(
                 color: heroColor, opacity: 0.55, scale: 1.25,

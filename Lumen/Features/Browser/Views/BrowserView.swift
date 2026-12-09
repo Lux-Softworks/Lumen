@@ -81,11 +81,13 @@ struct BrowserView: View {
 
     private func lerp(_ a: CGFloat, _ b: CGFloat, _ t: CGFloat) -> CGFloat {
         let clampedT = max(0, min(t, 1))
+
         return a + (b - a) * clampedT
     }
 
     private func getStatusBarHeight(_ geometry: GeometryProxy) -> CGFloat {
         let top = measuredTopSafeArea > 0 ? measuredTopSafeArea : geometry.safeAreaInsets.top
+
         return top > 0 ? top : 44
     }
 
@@ -100,30 +102,36 @@ struct BrowserView: View {
         let trimmed = query.trimmingCharacters(in: .whitespaces)
         if trimmed.isEmpty || trimmed.hasPrefix("http") {
             sessionSuggestions = []
+
             return
         }
+
         let settings = BrowserSettings.shared
         let engine = settings.searchEngine
         let isEnabled = settings.searchSuggestions
         let isIncognito = incognitoActive || activeTab?.isIncognito == true
-
         guard
             SearchSuggestionService.requestURL(
                 for: trimmed, engine: engine, isIncognito: isIncognito, isEnabled: isEnabled
             ) != nil
         else {
             sessionSuggestions = []
+
             return
         }
 
         suggestionFetchTask = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(150))
+
             guard !Task.isCancelled else { return }
+
             do {
                 let web = try await SearchSuggestionService.shared.fetchSuggestions(
                     for: trimmed, engine: engine, isIncognito: isIncognito, isEnabled: isEnabled
                 )
+
                 guard !Task.isCancelled else { return }
+
                 sessionSuggestions = web
             } catch {
                 sessionSuggestions = []
@@ -133,6 +141,7 @@ struct BrowserView: View {
 
     private var currentPageThemeUIColor: UIColor? {
         guard !incognitoActive else { return nil }
+
         return activeTab?.viewModel.themeColor
     }
 
@@ -158,7 +167,11 @@ struct BrowserView: View {
             .ignoresSafeArea()
             .background {
                 Color.clear
-                    .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { measuredTopSafeArea = $0 }
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.safeAreaInsets.top
+                    } action: {
+                        measuredTopSafeArea = $0
+                    }
             }
             .modifier(
                 NavigationCoverChangeHandlers(
@@ -167,7 +180,8 @@ struct BrowserView: View {
                     pageCommitted: $pageCommitted,
                     webViewReady: $webViewReady,
                     onFadeIn: fadeInWebView
-                ))
+                )
+            )
             .modifier(
                 PageLoadHandlers(
                     pageReadyToken: pageReadyToken,
@@ -179,7 +193,8 @@ struct BrowserView: View {
                     pageCommitted: $pageCommitted,
                     dockState: $dockState,
                     onFadeIn: fadeInWebView
-                ))
+                )
+            )
             .applyTabManagerHandlers(
                 tabManager: tabManager,
                 activeTabViewState: $activeTabViewState,
@@ -204,6 +219,7 @@ struct BrowserView: View {
             }
             .onChange(of: tabManager.tabs.count) { old, new in
                 guard new < old else { return }
+
                 urlText = ""
                 activeTab?.viewModel.urlString = ""
             }
@@ -262,6 +278,7 @@ struct BrowserView: View {
     private func tabOverlayLayer(geometry: GeometryProxy) -> some View {
         let opacity: Double = {
             if tabManager.tabs.isEmpty { return 0 }
+
             switch activeTabViewState {
             case .shrinking:
                 return 1
@@ -327,6 +344,7 @@ struct BrowserView: View {
     private func transitionLayer(geometry: GeometryProxy) -> some View {
         let opacity: Double = {
             guard activeTab != nil else { return 0 }
+
             switch activeTabViewState {
             case .shrinking:
                 return 1
@@ -405,9 +423,9 @@ struct BrowserView: View {
                 withAnimation(reduceMotion ? nil : .easeOut(duration: 0.15)) {
                     let currentURL = tab.viewModel.currentURL?.absoluteString ?? ""
                     let isBlank = currentURL.isEmpty || currentURL == "about:blank"
-
                     if !isBlank && dockState != .search && dockState != .browserSettings
-                        && dockState != .siteSettings && dockState != .knowledge {
+                        && dockState != .siteSettings && dockState != .knowledge
+                    {
                         dockState = .collapsed
                     }
                 }
@@ -429,6 +447,7 @@ struct BrowserView: View {
         let currentX = lerp(centerX, originX, progress)
         let currentY = lerp(geometry.size.height / 2, originY, progress)
         let currentScale = lerp(1.0, targetScale, progress)
+
         let lerpCornerRadius = TabCardGeometry.zoomCornerRadius(
             progress: progress,
             screenCornerRadius: TabCardGeometry.screenCornerRadius(bottomSafeAreaInset: geometry.safeAreaInsets.bottom)
@@ -462,12 +481,14 @@ struct BrowserView: View {
             }
             .overlay(alignment: .top) {
                 if let tab = activeTab {
-                    tabHeaderContent(tab: tab, fade: TabCardGeometry.zoomHeaderFade(progress: progress, target: zoomTarget))
-                        .padding(.horizontal, 10)
-                        .frame(width: cardLayout.cardWidth, height: cardLayout.cardHeaderHeight)
-                        .scaleEffect(1 / TabCardGeometry.scale)
-                        .frame(width: geometry.size.width, height: headerSlotHeight)
-                        .offset(y: TabCardGeometry.zoomHeaderLift(progress: progress, headerSlotHeight: headerSlotHeight))
+                    tabHeaderContent(
+                        tab: tab, fade: TabCardGeometry.zoomHeaderFade(progress: progress, target: zoomTarget)
+                    )
+                    .padding(.horizontal, 10)
+                    .frame(width: cardLayout.cardWidth, height: cardLayout.cardHeaderHeight)
+                    .scaleEffect(1 / TabCardGeometry.scale)
+                    .frame(width: geometry.size.width, height: headerSlotHeight)
+                    .offset(y: TabCardGeometry.zoomHeaderLift(progress: progress, headerSlotHeight: headerSlotHeight))
                 }
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
@@ -498,7 +519,7 @@ struct BrowserView: View {
 
     private func dock() -> some View {
         let viewModel = activeTab?.viewModel
-        
+
         return DockRepresentable(
             inputs: dockInputs(viewModel: viewModel),
             callbacks: dockCallbacks(viewModel: viewModel),
@@ -541,6 +562,7 @@ struct BrowserView: View {
             },
             onShare: {
                 guard let url = viewModel?.currentURL else { return }
+
                 presentShareSheet(for: url)
             },
             onZoomChanged: { percent in
@@ -579,6 +601,7 @@ struct BrowserView: View {
             onTabsPressed: handleTabsPressed,
             onTabsLongPress: {
                 guard activeTabViewState == .fullScreen else { return }
+
                 tabManager.reopenLastClosed()
             },
             onSettingsPressed: handleSettingsPressed,
@@ -613,9 +636,10 @@ struct BrowserView: View {
 
     private func presentShareSheet(for url: URL) {
         let activityController = UIActivityViewController(activityItems: [url], applicationActivities: nil)
-        
+
         if let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-            let rootController = scene.keyWindow?.rootViewController {
+            let rootController = scene.keyWindow?.rootViewController
+        {
             rootController.present(activityController, animated: true)
         }
     }
@@ -630,6 +654,7 @@ struct BrowserView: View {
         if #available(iOS 14.5, *) {
             DownloadHandler.onDownloadComplete = { [weak tabManager] fileURL in
                 guard let tabManager else { return }
+
                 Task { @MainActor in
                     let incognito = tabManager.activeTab?.isIncognito ?? false
                     tabManager.newTab(incognito: incognito)
@@ -669,6 +694,7 @@ struct BrowserView: View {
                     pendingShrinkBelowId = nil
                     tabSelectionOrigin = nil
                 }
+
                 activeTabViewState = .shrinking
             }
 
@@ -721,6 +747,7 @@ struct BrowserView: View {
 
     private func handleSearchFromCarousel() {
         guard !isTransitioning else { return }
+
         withAnimation(reduceMotion ? nil : AppTheme.Motion.sheet) {
             dockState = .search
         }
@@ -735,7 +762,8 @@ struct BrowserView: View {
                     dockState = .browserSettings
                 } else if let url = activeTab?.viewModel.currentURL,
                     !url.absoluteString.isEmpty,
-                    url.absoluteString != "about:blank" {
+                    url.absoluteString != "about:blank"
+                {
                     dockState = .siteSettings
                 } else {
                     dockState = .browserSettings
@@ -775,13 +803,13 @@ struct BrowserView: View {
         withTransaction(Transaction(animation: nil)) {
             dockState = .collapsed
         }
-        
+
         guard let submit = pendingSubmit else { return }
+
         pendingSubmit = nil
 
         Task { @MainActor in
             let replacesTab = submit.tabsEmpty || submit.hasValidPage
-
             if replacesTab, let oldTab = activeTab {
                 let image = await oldTab.viewModel.captureSnapshot()
                 if let image { oldTab.snapshot = image }
@@ -812,30 +840,38 @@ struct BrowserView: View {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.count >= 2, !incognitoActive else { return }
         if looksLikeURL(trimmed) { return }
+
         SearchHistoryStore.shared.record(query: trimmed, isIncognito: incognitoActive)
     }
 
     private func looksLikeURL(_ s: String) -> Bool {
         guard !s.contains(" ") else { return false }
+
         if let parsed = URL(string: s), parsed.scheme != nil,
-            parsed.host != nil || parsed.scheme == "about" {
+            parsed.host != nil || parsed.scheme == "about"
+        {
             return true
         }
+
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: ".-/_~"))
         guard s.unicodeScalars.allSatisfy({ allowed.contains($0) }) else { return false }
+
         let host = s.split(separator: "/", maxSplits: 1).first.map(String.init) ?? s
         let parts = host.split(separator: ".")
         guard parts.count >= 2, let tld = parts.last else { return false }
+
         return tld.count >= 2 && tld.count <= 24 && tld.allSatisfy { $0.isLetter }
     }
 
     private func handleCopyUrl() {
         if let validURL = activeTab?.viewModel.currentURL?.absoluteString,
-            !validURL.isEmpty, validURL != "about:blank" {
+            !validURL.isEmpty, validURL != "about:blank"
+        {
             UIPasteboard.general.string = validURL
         } else {
             UIPasteboard.general.string = urlText
         }
+
         withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) {
             dockState = .collapsed
         }
@@ -880,6 +916,7 @@ private struct NavigationCoverChangeHandlers: ViewModifier {
         content
             .onChange(of: webViewReady) { _, ready in
                 guard ready && showNavigationCover else { return }
+
                 showNavigationCover = false
                 coverFinished = true
             }
@@ -902,17 +939,20 @@ private struct PageLoadHandlers: ViewModifier {
         content
             .onChange(of: pageReadyToken) {
                 pageCommitted = true
+
                 if dockState == .hidden {
                     withAnimation(reduceMotion ? nil : .smooth(duration: 0.2)) {
                         dockState = .collapsed
                     }
                 }
+
                 if !webViewReady {
                     onFadeIn()
                 }
             }
             .onChange(of: firstPaintToken) {
                 guard !webViewReady else { return }
+
                 onFadeIn()
             }
             .onChange(of: isActiveTabLoading) { _, isLoading in
@@ -932,6 +972,7 @@ private struct PageLoadHandlers: ViewModifier {
             .onChange(of: coverFinished) { _, finished in
                 guard finished && pageCommitted && !webViewReady else { return }
                 guard dockState != .submittingSearch else { return }
+
                 onFadeIn()
             }
     }
@@ -988,13 +1029,13 @@ private struct ActiveTabChangedHandlers: ViewModifier {
                             withAnimation(reduceMotion ? nil : AppTheme.Motion.sheet) { dockState = .search }
                         }
                     }
+
                     return
                 }
 
                 let hasValidURL = newTab.viewModel.currentURL != nil
                 let isActivelyLoading = newTab.viewModel.isLoading
                 let hasPendingURL = !newTab.viewModel.urlString.isEmpty
-
                 if hasValidURL || isActivelyLoading || hasPendingURL {
                     DispatchQueue.main.async {
                         webViewReady = true

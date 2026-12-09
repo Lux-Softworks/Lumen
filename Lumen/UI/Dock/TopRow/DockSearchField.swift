@@ -14,6 +14,7 @@ final class DockSearchField: UIView, DockFocusableField, UITextFieldDelegate, UI
     var editingTrailingInset: CGFloat = 0 {
         didSet {
             guard editingTrailingInset != oldValue else { return }
+
             setNeedsLayout()
             layoutIfNeeded()
         }
@@ -22,6 +23,7 @@ final class DockSearchField: UIView, DockFocusableField, UITextFieldDelegate, UI
     var isCaretActive = true {
         didSet {
             guard isCaretActive != oldValue else { return }
+
             renderCaret()
         }
     }
@@ -86,6 +88,7 @@ final class DockSearchField: UIView, DockFocusableField, UITextFieldDelegate, UI
         if textField.markedTextRange == nil && textField.text != displayedText {
             textField.text = displayedText
         }
+
         refreshCompletion()
     }
 
@@ -115,6 +118,7 @@ final class DockSearchField: UIView, DockFocusableField, UITextFieldDelegate, UI
         if DockFieldText.isSubmittable(text) {
             onReturn()
         }
+
         return false
     }
 
@@ -156,10 +160,13 @@ final class DockSearchField: UIView, DockFocusableField, UITextFieldDelegate, UI
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
+
         guard isNarrowerThanMask else {
             textClip.layer.mask = nil
+
             return
         }
+
         let fadeStart = DockTopRowLayout.textEdgeFadeStart(width: Double(textClip.bounds.width))
         textEdgeFade.frame = textClip.bounds
         textEdgeFade.locations = [0, NSNumber(value: fadeStart), 1]
@@ -180,11 +187,14 @@ final class DockSearchField: UIView, DockFocusableField, UITextFieldDelegate, UI
 
     @objc private func handleEditingChanged() {
         let editedText = textField.text ?? ""
+
         guard state == .search else {
             textField.text = displayedText
+
             return
         }
         guard editedText != text else { return }
+
         text = editedText
         displayedText = editedText
         onTextChange(editedText)
@@ -203,6 +213,7 @@ final class DockSearchField: UIView, DockFocusableField, UITextFieldDelegate, UI
             )
         }
         guard changed else { return }
+
         renderCompletion()
     }
 
@@ -223,12 +234,15 @@ final class DockSearchField: UIView, DockFocusableField, UITextFieldDelegate, UI
             } else {
                 fadeOutCompletion()
             }
+
             return
         }
+
         let wasHidden = completionLabel.isHidden
         completionLabel.layer.removeAllAnimations()
         completionLabel.isHidden = false
         completionLabel.attributedText = completionText()
+
         if wasHidden {
             fadeInCompletion()
         } else {
@@ -241,6 +255,7 @@ final class DockSearchField: UIView, DockFocusableField, UITextFieldDelegate, UI
             string: text,
             attributes: [.font: Self.font, .foregroundColor: UIColor.clear]
         )
+
         let completionPart = NSAttributedString(
             string: completion,
             attributes: [
@@ -249,18 +264,25 @@ final class DockSearchField: UIView, DockFocusableField, UITextFieldDelegate, UI
                 .backgroundColor: UIColor(palette.accent.opacity(Self.completionHighlightOpacity))
             ]
         )
+
         let combined = NSMutableAttributedString(attributedString: typedPart)
         combined.append(completionPart)
+
         return combined
     }
 
     private func fadeInCompletion() {
         guard !UIAccessibility.isReduceMotionEnabled else {
             completionLabel.alpha = 1
+
             return
         }
+
         completionLabel.alpha = 0
-        UIView.animate(withDuration: Self.completionFadeDuration, delay: 0, options: [.curveEaseOut]) { [completionLabel] in
+
+        UIView.animate(
+            withDuration: Self.completionFadeDuration, delay: 0, options: [.curveEaseOut]
+        ) { [completionLabel] in
             completionLabel.alpha = 1
         }
     }
@@ -269,12 +291,17 @@ final class DockSearchField: UIView, DockFocusableField, UITextFieldDelegate, UI
         guard !completionLabel.isHidden else { return }
         guard !UIAccessibility.isReduceMotionEnabled else {
             hideCompletion()
+
             return
         }
-        UIView.animate(withDuration: Self.completionFadeDuration, delay: 0, options: [.curveEaseOut]) { [completionLabel] in
+
+        UIView.animate(
+            withDuration: Self.completionFadeDuration, delay: 0, options: [.curveEaseOut]
+        ) { [completionLabel] in
             completionLabel.alpha = 0
         } completion: { [weak self] finished in
             guard finished, let self, self.completion.isEmpty else { return }
+
             self.hideCompletion()
         }
     }

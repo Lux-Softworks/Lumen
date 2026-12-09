@@ -54,6 +54,7 @@ enum AnswerValidityScorer {
     static func match(for validity: Double) -> SourceMatch {
         if validity >= 0.55 { return .high }
         if validity >= 0.25 { return .medium }
+
         return .low
     }
 
@@ -63,11 +64,13 @@ enum AnswerValidityScorer {
         let contentTokens = tokenize(answer).count
         let base = match(for: validity)
         if contentTokens < 8 && base == .high { return .medium }
+
         return base
     }
 
     private static func isRefusal(_ answer: String) -> Bool {
         let lower = answer.lowercased()
+
         return refusalPatterns.contains { lower.contains($0) }
     }
 
@@ -77,6 +80,7 @@ enum AnswerValidityScorer {
         else { return 0 }
 
         let sims = sourceEmbeddings.map { VectorMath.cosineSimilarity(answerVec, $0) }
+
         return sims.max() ?? 0
     }
 
@@ -86,8 +90,11 @@ enum AnswerValidityScorer {
 
         let joinedSources = sources.map { page -> String in
             var parts: [String] = []
+
             if let title = page.title, !title.isEmpty { parts.append(title) }
+
             if let summary = page.summary, !summary.isEmpty { parts.append(summary) }
+
             parts.append(String(page.content.prefix(2000)))
 
             return parts.joined(separator: " ")

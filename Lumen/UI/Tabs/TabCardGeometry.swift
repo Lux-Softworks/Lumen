@@ -31,6 +31,7 @@ nonisolated struct TabCardGeometry: Equatable, Sendable {
             width: Self.sanitized(screenSize.width),
             height: Self.sanitized(screenSize.height)
         )
+
         self.statusBarHeight = Self.sanitized(statusBarHeight)
     }
 
@@ -68,6 +69,7 @@ nonisolated struct TabCardGeometry: Equatable, Sendable {
         if slotOffset >= 0 {
             return slotOffset * cardWidth * 0.90
         }
+
         return -cardWidth * 0.55 * (1 - exp(slotOffset * 1.2))
     }
 
@@ -78,13 +80,16 @@ nonisolated struct TabCardGeometry: Equatable, Sendable {
             width: cardWidth,
             height: cardHeight
         )
+
         let xOffset = visualDisplacement(slotOffset: slotOffset) - slotOffset * cardWidth
+
         return Self.visualFrame(nominal: nominal, scale: Self.cardScale(slotOffset: slotOffset), xOffset: xOffset)
     }
 
     static func visualFrame(nominal: CGRect, scale: CGFloat, xOffset: CGFloat) -> CGRect {
         let width = nominal.width * scale
         let height = nominal.height * scale
+
         return CGRect(
             x: nominal.midX + xOffset - width / 2,
             y: nominal.midY - height / 2,
@@ -108,6 +113,7 @@ nonisolated struct TabCardGeometry: Equatable, Sendable {
 
     static func zoomHeaderFade(progress: CGFloat, target: ZoomTarget) -> HeaderFade {
         let cardProgress = clampedProgress(progress)
+
         return HeaderFade(
             iconOpacity: cardProgress,
             titleOpacity: cardProgress * headerTitleOpacity(slotOffset: target.slotOffset)
@@ -125,6 +131,7 @@ nonisolated struct TabCardGeometry: Equatable, Sendable {
     static func zoomCornerRadius(progress: CGFloat, screenCornerRadius: CGFloat) -> CGFloat {
         let cardProgress = clampedProgress(progress)
         let cardRadiusBeforeScaling = cardCornerRadius / scale
+
         return screenCornerRadius + (cardRadiusBeforeScaling - screenCornerRadius) * cardProgress
     }
 

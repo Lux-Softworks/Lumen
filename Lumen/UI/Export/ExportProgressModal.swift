@@ -10,6 +10,7 @@ struct ExportProgressModal: View {
 
     private var fraction: Double {
         guard total > 0 else { return 0 }
+
         return min(1, max(0, Double(current) / Double(total)))
     }
 

@@ -53,20 +53,23 @@ fatal_error_message:
   severity: error
 nesting:
   type_level: 2
+opening_brace:
+  ignore_multiline_statement_conditions: true
+  ignore_multiline_function_signatures: true
 
 custom_rules:
   no_print:
-    name: "No raw print()"
+    name: 'No raw print()'
     regex: '(?<![a-zA-Z_])print\('
     match_kinds:
       - identifier
-    message: "Use os.Logger (KnowledgeLogger or Logger(subsystem:category:)) instead of print()."
+    message: 'Use os.Logger (KnowledgeLogger or Logger(subsystem:category:)) instead of print().'
     severity: error
 
   logger_privacy:
-    name: "Logger interpolation without privacy"
+    name: 'Logger interpolation without privacy'
     regex: '\b(?:logger|log|KnowledgeLogger\.\w+)\.(?:debug|info|notice|warning|error|fault|log|trace|critical)\(\s*"(?:[^"\\]|\\[^(]|\\\((?:[^()]|\([^()]*\))*\))*\\\((?:(?!privacy:)[^()]|\((?:(?!privacy:)[^()])*\))*\)'
     message: "Every value in a logger message needs a privacy level, e.g. \\(url, privacy: .private). Use .public only for values that never hold user data."
     severity: warning
 
-reporter: "xcode"
+reporter: 'xcode'

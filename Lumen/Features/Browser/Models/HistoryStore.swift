@@ -18,7 +18,6 @@ struct HistoryEntry: Codable, Identifiable, Equatable {
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-
         if let stringId = try? container.decode(String.self, forKey: .id) {
             self.id = stringId
         } else if let uuidId = try? container.decode(UUID.self, forKey: .id) {
@@ -57,6 +56,7 @@ final class HistoryStore: ObservableObject {
 
     func loadIfNeeded() {
         guard !didLoad else { return }
+
         didLoad = true
 
         let key = self.key
@@ -65,6 +65,7 @@ final class HistoryStore: ObservableObject {
             guard let data = UserDefaults.standard.data(forKey: key) else { return }
             guard let decoded = try? JSONDecoder().decode([HistoryEntry].self, from: data) else {
                 UserDefaults.standard.removeObject(forKey: key)
+
                 return
             }
 
@@ -79,7 +80,6 @@ final class HistoryStore: ObservableObject {
         let inMemory = entries
         let merged = Self.dedupe(inMemory + loaded)
         entries = merged.count > maxEntries ? Array(merged.prefix(maxEntries)) : merged
-
         for entry in entries {
             if let parsed = URL(string: entry.url) {
                 FaviconService.prefetchFavicon(for: parsed)
@@ -151,11 +151,13 @@ final class HistoryStore: ObservableObject {
             title
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .lowercased()
+
         return host + "|" + normalizedTitle
     }
 
     nonisolated static func stableID(for normalizedURL: String) -> String {
         let hash = SHA256.hash(data: Data(normalizedURL.utf8))
+
         return hash.prefix(8).map { String(format: "%02x", $0) }.joined()
     }
 

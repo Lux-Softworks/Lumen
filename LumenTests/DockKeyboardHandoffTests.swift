@@ -25,12 +25,16 @@ struct DockKeyboardHandoffTests {
             at: 0,
             geometry: Self.phoneGeometry, isSubmitRunning: false
         )
+
         #expect(move == DockSheetMove(from: 80, to: Self.frame(for: .search)[.sheetVisibleHeight]))
     }
 
     @Test func midFlightHandoffStartsWhereTheSheetIs() {
         let opening = Self.transition(.collapsed, to: .search)
-        let move = DockKeyboardHandoff.sheetMove(of: opening, at: 0.1, geometry: Self.phoneGeometry, isSubmitRunning: false)
+
+        let move = DockKeyboardHandoff.sheetMove(
+            of: opening, at: 0.1, geometry: Self.phoneGeometry, isSubmitRunning: false)
+
         #expect(move?.from == opening.frame(at: 0.1)[.sheetVisibleHeight])
     }
 
@@ -40,6 +44,7 @@ struct DockKeyboardHandoffTests {
             at: 0,
             geometry: Self.phoneGeometry, isSubmitRunning: false
         )
+
         #expect(move == nil)
     }
 
@@ -49,10 +54,13 @@ struct DockKeyboardHandoffTests {
             at: 0,
             geometry: Self.phoneGeometry, isSubmitRunning: false
         )
-        #expect(move == DockSheetMove(
-            from: Self.frame(for: .knowledge)[.sheetVisibleHeight],
-            to: Self.frame(for: .search)[.sheetVisibleHeight]
-        ))
+
+        #expect(
+            move
+                == DockSheetMove(
+                    from: Self.frame(for: .knowledge)[.sheetVisibleHeight],
+                    to: Self.frame(for: .search)[.sheetVisibleHeight]
+                ))
     }
 
     @Test func leavingSearchKeepsTheSheetOnTheDockTimeline() {
@@ -61,6 +69,7 @@ struct DockKeyboardHandoffTests {
             at: 0,
             geometry: Self.phoneGeometry, isSubmitRunning: false
         )
+
         #expect(move == nil)
     }
 
@@ -70,12 +79,16 @@ struct DockKeyboardHandoffTests {
             at: 0,
             geometry: Self.phoneGeometry, isSubmitRunning: true
         )
+
         #expect(move == nil)
     }
 
     @Test func aSettledSheetHasNothingToHandOff() {
         let opening = Self.transition(.collapsed, to: .search)
-        let move = DockKeyboardHandoff.sheetMove(of: opening, at: opening.duration, geometry: Self.phoneGeometry, isSubmitRunning: false)
+
+        let move = DockKeyboardHandoff.sheetMove(
+            of: opening, at: opening.duration, geometry: Self.phoneGeometry, isSubmitRunning: false)
+
         #expect(move == nil)
     }
 
@@ -89,30 +102,37 @@ struct DockKeyboardHandoffTests {
             actions: [],
             finalState: .search
         )
-        #expect(DockKeyboardHandoff.sheetMove(of: dropping, at: 0, geometry: Self.phoneGeometry, isSubmitRunning: false) == nil)
+
+        #expect(
+            DockKeyboardHandoff.sheetMove(of: dropping, at: 0, geometry: Self.phoneGeometry, isSubmitRunning: false)
+                == nil)
     }
 
     @Test func handoffAimsTheSheetAboveTheKeyboardThatActuallyArrived() {
         var arrived = Self.phoneGeometry
         arrived.keyboardHeight = 360
+
         let move = DockKeyboardHandoff.sheetMove(
             of: Self.transition(.collapsed, to: .search),
             at: 0,
             geometry: arrived,
             isSubmitRunning: false
         )
+
         #expect(move == DockSheetMove(from: 80, to: 595))
     }
 
     @Test func openingSearchFromSettingsHandsOffOnceTheKeyboardHeightIsKnown() {
         var arrived = Self.phoneGeometry
         arrived.keyboardHeight = 360
+
         let move = DockKeyboardHandoff.sheetMove(
             of: Self.transition(.browserSettings, to: .search),
             at: 0,
             geometry: arrived,
             isSubmitRunning: false
         )
+
         #expect(move == DockSheetMove(from: 852 * 0.67, to: 595))
     }
 
@@ -122,6 +142,7 @@ struct DockKeyboardHandoffTests {
             at: 0,
             isSubmitRunning: false
         )
+
         #expect(move == DockSheetMove(from: Self.frame(for: .search)[.sheetVisibleHeight], to: 80))
     }
 
@@ -137,6 +158,7 @@ struct DockKeyboardHandoffTests {
             at: 0,
             isSubmitRunning: false
         )
+
         #expect(move == nil)
     }
 
@@ -146,6 +168,7 @@ struct DockKeyboardHandoffTests {
             at: 0,
             isSubmitRunning: false
         )
+
         #expect(move == nil)
     }
 
@@ -155,6 +178,7 @@ struct DockKeyboardHandoffTests {
             at: 0,
             isSubmitRunning: true
         )
+
         #expect(move == nil)
     }
 
@@ -194,12 +218,14 @@ struct DockKeyboardHandoffTests {
 
     @Test func keyboardArrivingDuringTheHoldTakesTheSheetFromPartwayUpThePeek() {
         let opening = Self.transition(.collapsed, to: .search)
+
         let move = DockKeyboardHandoff.sheetMove(
             of: opening,
             at: 0.12,
             geometry: Self.phoneGeometry,
             isSubmitRunning: false
         )
+
         let partwayUpThePeek = opening.frame(at: 0.12)[.sheetVisibleHeight]
         #expect(partwayUpThePeek > 80)
         #expect(move == DockSheetMove(from: partwayUpThePeek, to: Self.frame(for: .search)[.sheetVisibleHeight]))
@@ -211,14 +237,18 @@ struct DockKeyboardHandoffTests {
             DockTimedAction(offset: 0, action: .unfocusField),
             DockTimedAction(offset: 0.3, action: .requestState(.collapsed))
         ]
+
         let lead = DockKeyboardHandoff.lead(of: actions, timeBase: .startingNow, isSubmit: false)
-        #expect(lead == DockActionLead(
-            unfocusesFirst: true,
-            remaining: [
-                DockTimedAction(offset: 0, action: .haptic(.snap)),
-                DockTimedAction(offset: 0.3, action: .requestState(.collapsed))
-            ]
-        ))
+
+        #expect(
+            lead
+                == DockActionLead(
+                    unfocusesFirst: true,
+                    remaining: [
+                        DockTimedAction(offset: 0, action: .haptic(.snap)),
+                        DockTimedAction(offset: 0.3, action: .requestState(.collapsed))
+                    ]
+                ))
     }
 
     @Test func aLaterUnfocusStaysOnTheClock() {

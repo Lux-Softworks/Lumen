@@ -12,10 +12,13 @@ nonisolated struct DockCompletionCache: Sendable {
 
     mutating func refresh(for query: DockCompletionQuery, scan: () -> String) -> Bool {
         guard query != lastQuery else { return false }
+
         lastQuery = query
         let next = scan()
         guard next != completion else { return false }
+
         completion = next
+
         return true
     }
 }

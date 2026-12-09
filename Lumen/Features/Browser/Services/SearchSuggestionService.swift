@@ -55,7 +55,6 @@ final class SearchSuggestionService {
         request.httpShouldHandleCookies = false
 
         let (data, response) = try await URLSession.shared.data(for: request)
-
         guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
             return []
         }

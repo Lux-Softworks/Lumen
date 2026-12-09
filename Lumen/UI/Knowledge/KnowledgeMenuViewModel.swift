@@ -32,12 +32,12 @@ final class KnowledgeMenuViewModel {
     func loadTopics() async {
         let wasEmpty = topics.isEmpty
         if wasEmpty { isLoading = true }
+
         defer { if wasEmpty { isLoading = false } }
 
         do {
             var loaded = try await KnowledgeStorage.shared.fetchAllTopics()
             let uncategorizedCount = try await KnowledgeStorage.shared.uncategorizedWebsiteCount()
-
             if uncategorizedCount > 0 {
                 loaded.append(
                     Topic(
@@ -106,6 +106,7 @@ final class KnowledgeMenuViewModel {
         let depthAfterPop = navigationPath.count
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(320))
+
             guard let self, self.navigationPath.count <= depthAfterPop else { return }
 
             switch removed {
@@ -149,6 +150,7 @@ final class KnowledgeMenuViewModel {
         do {
             try await KnowledgeStorage.shared.deleteTopic(id: topic.id)
             topics.removeAll { $0.id == topic.id }
+
             if selectedTopic?.id == topic.id {
                 navigateToRoot()
             }
@@ -159,6 +161,7 @@ final class KnowledgeMenuViewModel {
 
     static func moveDestinations(for website: Website, among topics: [Topic]) -> [Topic] {
         let namedTopics = topics.filter { !$0.isUncategorized && $0.id != website.topicID }
+
         guard website.topicID != nil else { return namedTopics }
 
         return namedTopics + [Topic(id: Topic.uncategorizedID, name: Topic.uncategorizedName)]
@@ -182,7 +185,8 @@ final class KnowledgeMenuViewModel {
             websiteViewModel?.removePage(id: page.id)
 
             if let refreshedWebsite = try await KnowledgeStorage.shared.fetchWebsite(id: page.websiteID),
-                let index = websites.firstIndex(where: { $0.id == refreshedWebsite.id }) {
+                let index = websites.firstIndex(where: { $0.id == refreshedWebsite.id })
+            {
                 websites[index] = refreshedWebsite
             }
         } catch {
@@ -213,6 +217,7 @@ final class KnowledgeMenuViewModel {
     func seedData() async {
         isLoading = true
         defer { isLoading = false }
+
         do {
             try await KnowledgeStorage.shared.nukeDatabase()
 

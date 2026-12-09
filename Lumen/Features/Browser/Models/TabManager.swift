@@ -24,6 +24,7 @@ final class TabManager: ObservableObject {
         if let i = indexById[activeTabId], i < tabs.count {
             return tabs[i]
         }
+
         return tabs.first
     }
 
@@ -49,6 +50,7 @@ final class TabManager: ObservableObject {
 
     private func rebuildIndex() {
         indexById.removeAll(keepingCapacity: true)
+
         for (i, t) in tabs.enumerated() { indexById[t.id] = i }
     }
 
@@ -62,11 +64,13 @@ final class TabManager: ObservableObject {
 
     func adoptPopup(config: WKWebViewConfiguration, parentIsIncognito: Bool) -> WKWebView? {
         let policy = BrowserSettings.shared.policy(for: nil)
+
         let webView = BrowserEngine.makePopupWebView(
             parentConfig: config,
             policy: policy,
             isIncognito: parentIsIncognito
         )
+
         let tab = Tab(preattached: webView, isIncognito: parentIsIncognito)
         wirePopupHandler(for: tab)
         tabs.append(tab)
@@ -79,11 +83,13 @@ final class TabManager: ObservableObject {
     private func wirePopupHandler(for tab: Tab) {
         tab.viewModel.onRequestPopup = { [weak self, weak tab] config, _ in
             guard let self, let tab else { return nil }
+
             return self.adoptPopup(config: config, parentIsIncognito: tab.isIncognito)
         }
 
         tab.viewModel.onWindowClose = { [weak self, weak tab] in
             guard let self, let tab else { return }
+
             self.closeTab(id: tab.id)
         }
     }
@@ -98,6 +104,7 @@ final class TabManager: ObservableObject {
 
         if let active = activeTab, !active.isIncognito {
             active.viewModel.loadURL(url)
+
             return
         }
 
@@ -112,12 +119,14 @@ final class TabManager: ObservableObject {
 
     func switchTab(id: UUID) {
         guard indexById[id] != nil else { return }
+
         activeTabId = id
         observeActiveViewModel()
     }
 
     func moveActiveTabToTop() {
         guard let index = indexById[activeTabId] else { return }
+
         let tab = tabs.remove(at: index)
         tabs.append(tab)
     }
@@ -127,6 +136,7 @@ final class TabManager: ObservableObject {
         guard let activeIndex = indexById[activeTabId] else { return nil }
 
         let belowIndex = activeIndex == 0 ? tabs.count - 1 : activeIndex - 1
+
         return tabs[belowIndex]
     }
 
@@ -137,6 +147,7 @@ final class TabManager: ObservableObject {
         if !tab.isIncognito, let url = tab.viewModel.currentURL ?? tab.url {
             let closed = ClosedTab(url: url, title: tab.title, themeColor: tab.themeColor)
             recentlyClosed.append(closed)
+
             if recentlyClosed.count > maxRecentlyClosed {
                 recentlyClosed.removeFirst()
             }
@@ -158,6 +169,7 @@ final class TabManager: ObservableObject {
             if indexById[activeTabId] == nil {
                 activeTabId = tabs[max(0, min(index, tabs.count - 1))].id
             }
+
             observeActiveViewModel()
         }
     }
@@ -165,6 +177,7 @@ final class TabManager: ObservableObject {
     @discardableResult
     func reopenLastClosed() -> Bool {
         guard let last = recentlyClosed.popLast() else { return false }
+
         let tab = Tab(url: last.url, isIncognito: false)
         wirePopupHandler(for: tab)
         tabs.append(tab)
@@ -172,6 +185,7 @@ final class TabManager: ObservableObject {
         observeActiveViewModel()
 
         tab.viewModel.loadURL(last.url)
+
         return true
     }
 
@@ -183,6 +197,7 @@ final class TabManager: ObservableObject {
 
     private func observeActiveViewModel() {
         guard let activeTab else { return }
+
         activeViewModelCancellable = activeTab.viewModel.objectWillChange
             .sink { [weak self] _ in
                 self?.objectWillChange.send()

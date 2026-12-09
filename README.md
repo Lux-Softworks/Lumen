@@ -126,13 +126,13 @@ Sites sort themselves into topics automatically, and each site gets a synthesis 
 
 There's no server that we send anything to. That's kind of the whole point :)
 
-| Layer          | Protection                                                                  |
-| -------------- | --------------------------------------------------------------------------- |
-| **Network**    | Pages upgraded to HTTPS, and HTTP resources on a page loaded over HTTPS     |
-| **Tracking**   | Trackers on the Disconnect list blocked, on by default, per site or global  |
-| **Cookies**    | Third-party cookies blocked whenever tracker blocking is on                 |
-| **Data**       | Knowledge stays in a local SQLite file, excluded from device backups        |
-| **AI**         | LLM runs on-device via MLX                                                  |
+| Layer        | Protection                                                                 |
+| ------------ | -------------------------------------------------------------------------- |
+| **Network**  | Pages upgraded to HTTPS, and HTTP resources on a page loaded over HTTPS    |
+| **Tracking** | Trackers on the Disconnect list blocked, on by default, per site or global |
+| **Cookies**  | Third-party cookies blocked whenever tracker blocking is on                |
+| **Data**     | Knowledge stays in a local SQLite file, excluded from device backups       |
+| **AI**       | LLM runs on-device via MLX                                                 |
 
 Lumen does talk to the network in three places, and none of them carry your library:
 

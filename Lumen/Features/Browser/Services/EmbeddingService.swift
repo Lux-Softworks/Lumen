@@ -22,6 +22,7 @@ nonisolated final class EmbeddingService: @unchecked Sendable {
         if let ctx = contextualEmbedding {
             return ctx.dimension
         }
+
         return fallbackEmbedding?.dimension ?? 0
     }
 
@@ -39,6 +40,7 @@ nonisolated final class EmbeddingService: @unchecked Sendable {
         do {
             try ctx.load()
             didLoadContextual = true
+
             return ctx
         } catch {
             return nil
@@ -50,6 +52,7 @@ nonisolated final class EmbeddingService: @unchecked Sendable {
 
         return await Task.detached(priority: .userInitiated) { [weak self] in
             guard let self else { return nil }
+
             return self.embedSync(text)
         }.value
     }
@@ -57,12 +60,14 @@ nonisolated final class EmbeddingService: @unchecked Sendable {
     func generateEmbeddings(for texts: [String]) async -> [[Double]?] {
         await Task.detached(priority: .userInitiated) { [weak self] in
             guard let self else { return Array(repeating: nil, count: texts.count) }
+
             var results: [[Double]?] = Array(repeating: nil, count: texts.count)
 
             for (index, text) in texts.enumerated() {
                 if Task.isCancelled { break }
                 guard !text.isEmpty else { continue }
                 if Self.isMemoryCritical() { break }
+
                 results[index] = self.embedSync(text)
             }
 
@@ -84,7 +89,8 @@ nonisolated final class EmbeddingService: @unchecked Sendable {
 
         if let ctx = ensureLoaded(),
             Self.looksEnglish(clean),
-            let vector = contextualVector(ctx, text: clean) {
+            let vector = contextualVector(ctx, text: clean)
+        {
             return vector
         }
 
@@ -98,6 +104,7 @@ nonisolated final class EmbeddingService: @unchecked Sendable {
             if s.value == 0xFFFC || s.value == 0xFEFF { return false }
             if (0xFFF0...0xFFFF).contains(s.value) { return false }
             if (0xD800...0xDFFF).contains(s.value) { return false }
+
             return true
         }
 
@@ -118,6 +125,7 @@ nonisolated final class EmbeddingService: @unchecked Sendable {
 
         let recognizer = NLLanguageRecognizer()
         recognizer.processString(text)
+
         guard let lang = recognizer.dominantLanguage else { return false }
 
         return lang == .english
@@ -126,6 +134,7 @@ nonisolated final class EmbeddingService: @unchecked Sendable {
     private func contextualVector(_ ctx: NLContextualEmbedding, text: String) -> [Double]? {
         inferenceLock.lock()
         defer { inferenceLock.unlock() }
+
         do {
             let result = try ctx.embeddingResult(for: text, language: .english)
             let dim = ctx.dimension
@@ -136,16 +145,20 @@ nonisolated final class EmbeddingService: @unchecked Sendable {
 
             result.enumerateTokenVectors(in: text.startIndex..<text.endIndex) { vector, _ in
                 guard vector.count == dim else { return true }
+
                 for i in 0..<dim {
                     pooled[i] += vector[i]
                 }
+
                 tokenCount += 1
+
                 return true
             }
 
             guard tokenCount > 0 else { return nil }
 
             let inv = 1.0 / Double(tokenCount)
+
             for i in 0..<dim {
                 pooled[i] *= inv
             }

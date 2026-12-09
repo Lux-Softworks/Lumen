@@ -5,8 +5,12 @@ import Testing
 @MainActor
 struct KnowledgeLibraryEditingTests {
     @Test func removedPageDisappearsFromReadingSessions() {
-        let kept = PageContent(id: "page_kept", websiteID: "w1", url: "https://example.com/a", title: "Kept", content: "")
-        let removed = PageContent(id: "page_removed", websiteID: "w1", url: "https://example.com/b", title: "Removed", content: "")
+        let kept = PageContent(
+            id: "page_kept", websiteID: "w1", url: "https://example.com/a", title: "Kept", content: "")
+
+        let removed = PageContent(
+            id: "page_removed", websiteID: "w1", url: "https://example.com/b", title: "Removed", content: "")
+
         let viewModel = KnowledgeWebsiteViewModel(
             website: Website(id: "w1", domain: "example.com", pageCount: 2),
             pages: [kept, removed]
@@ -18,8 +22,12 @@ struct KnowledgeLibraryEditingTests {
     }
 
     @Test func removedPageLowersWebsitePageCount() {
-        let kept = PageContent(id: "page_kept", websiteID: "w1", url: "https://example.com/a", title: "Kept", content: "")
-        let removed = PageContent(id: "page_removed", websiteID: "w1", url: "https://example.com/b", title: "Removed", content: "")
+        let kept = PageContent(
+            id: "page_kept", websiteID: "w1", url: "https://example.com/a", title: "Kept", content: "")
+
+        let removed = PageContent(
+            id: "page_removed", websiteID: "w1", url: "https://example.com/b", title: "Removed", content: "")
+
         let viewModel = KnowledgeWebsiteViewModel(
             website: Website(id: "w1", domain: "example.com", pageCount: 2),
             pages: [kept, removed]
@@ -35,6 +43,7 @@ struct KnowledgeLibraryEditingTests {
             Topic(id: "topic_ai", name: "AI"),
             Topic(id: "topic_finance", name: "Finance")
         ]
+
         let website = Website(domain: "example.com", topicID: "topic_ai")
 
         let destinations = KnowledgeMenuViewModel.moveDestinations(for: website, among: topics)
@@ -48,6 +57,7 @@ struct KnowledgeLibraryEditingTests {
             Topic(id: "topic_finance", name: "Finance"),
             Topic(id: Topic.uncategorizedID, name: Topic.uncategorizedName)
         ]
+
         let website = Website(domain: "example.com", topicID: nil)
 
         let destinations = KnowledgeMenuViewModel.moveDestinations(for: website, among: topics)

@@ -24,6 +24,7 @@ nonisolated struct DockScrollHide: Equatable, Sendable {
     func scrolled(to offset: Double, by delta: Double, maxOffset: Double) -> DockScrollHide {
         if offset < Self.revealZone { return DockScrollHide(amount: 0) }
         if offset > maxOffset { return self }
+
         return DockScrollHide(amount: amount + delta / Self.travel)
     }
 
@@ -31,6 +32,7 @@ nonisolated struct DockScrollHide: Equatable, Sendable {
         if offset < Self.revealZone { return .collapsed }
         if pageVelocity > Self.flickSpeed { return .hidden }
         if pageVelocity < -Self.flickSpeed { return .collapsed }
+
         return amount > 0.5 ? .hidden : .collapsed
     }
 
@@ -42,9 +44,11 @@ nonisolated struct DockScrollHide: Equatable, Sendable {
         let shown = DockLayout.frame(for: .collapsed, geometry: geometry, carryingCoverFrom: previous, content: content)
         let hidden = DockLayout.frame(for: .hidden, geometry: geometry, carryingCoverFrom: previous, content: content)
         var frame = shown
+
         for channel in DockChannel.allCases {
             frame[channel] = shown[channel] + (hidden[channel] - shown[channel]) * amount
         }
+
         return frame
     }
 }

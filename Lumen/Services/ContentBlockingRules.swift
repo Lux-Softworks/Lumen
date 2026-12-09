@@ -39,7 +39,6 @@ final class ContentBlockingRules {
         let task = Task { await Self.load() }
         loading = task
         let result = await task.value
-
         if result == nil {
             loading = nil
         }
@@ -77,6 +76,7 @@ final class ContentBlockingRules {
             let source = try await TrackerDatabase.shared.contentRuleSource()
             let store: WKContentRuleListStore = WKContentRuleListStore.default()
             let tracking = try await ruleList(prefix: trackingPrefix, encodedRules: source.trackingRules, store: store)
+
             let mixedContent = try await ruleList(
                 prefix: mixedContentPrefix,
                 encodedRules: source.mixedContentRules,
@@ -86,6 +86,7 @@ final class ContentBlockingRules {
             return Compiled(tracking: tracking, mixedContent: mixedContent, blockList: source.blockList)
         } catch {
             let reason = String(describing: error)
+
             logger.error(
                 "Content rule compile failed: \(reason, privacy: .public)"
             )
@@ -100,7 +101,6 @@ final class ContentBlockingRules {
         store: WKContentRuleListStore
     ) async throws -> WKContentRuleList {
         let identifier = identifier(prefix: prefix, encodedRules: encodedRules)
-
         if let cached = try? await store.contentRuleList(forIdentifier: identifier) {
             return cached
         }
@@ -119,9 +119,10 @@ final class ContentBlockingRules {
         return compiled
     }
 
-    private static func removeStaleLists(prefix: String, keeping identifier: String, store: WKContentRuleListStore) async {
+    private static func removeStaleLists(
+        prefix: String, keeping identifier: String, store: WKContentRuleListStore
+    ) async {
         let identifiers = await store.availableIdentifiers() ?? []
-
         for stale in identifiers where stale.hasPrefix(prefix + ".") && stale != identifier {
             try? await store.removeContentRuleList(forIdentifier: stale)
         }

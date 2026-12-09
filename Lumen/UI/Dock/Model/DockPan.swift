@@ -12,25 +12,34 @@ nonisolated enum DockPan {
 
     static func resisted(_ distance: Double) -> Double {
         guard distance > 0 else { return 0 }
+
         return resistanceScale * (1 - exp(-distance / resistanceScale))
     }
 
-    static func visibleHeight(translation: Double, startHeight: Double, isExpanded: Bool, expandedHeight: Double) -> Double {
+    static func visibleHeight(
+        translation: Double, startHeight: Double, isExpanded: Bool, expandedHeight: Double
+    ) -> Double {
         if isExpanded {
             if translation < 0 {
                 return startHeight + resisted(-translation)
             }
+
             return max(startHeight - translation, DockLayout.hiddenHeight)
         }
+
         if translation < 0 {
             return min(startHeight + resisted(-translation), max(expandedHeight, startHeight))
         }
+
         return max(startHeight - resisted(translation) * downwardFactor, DockLayout.hiddenHeight)
     }
 
-    static func progress(visibleHeight: Double, startHeight: Double, startProgress: Double, expandedHeight: Double) -> Double {
+    static func progress(
+        visibleHeight: Double, startHeight: Double, startProgress: Double, expandedHeight: Double
+    ) -> Double {
         let travel = expandedHeight - DockLayout.collapsedHeight
         guard travel > 0 else { return 0 }
+
         return clamp(startProgress + (visibleHeight - startHeight) / travel)
     }
 
@@ -38,6 +47,7 @@ nonisolated enum DockPan {
         if isExpanded {
             return translation < expandedDismissDistance && velocity < expandedDismissVelocity
         }
+
         return translation < -collapsedOpenDistance || velocity < -collapsedOpenVelocity
     }
 
@@ -49,15 +59,19 @@ nonisolated enum DockPan {
     ) -> Double {
         let travel = expandedHeight - DockLayout.collapsedHeight
         guard travel > 0 else { return DockLayout.raisedCornerRadius }
+
         let fraction = clamp(startCornerRadius / DockLayout.raisedCornerRadius + (visibleHeight - startHeight) / travel)
+
         return DockLayout.raisedCornerRadius * fraction
     }
 
     static func releaseTarget(startState: DockState, expands: Bool, appState: DockState?) -> DockState {
-        let fingerTarget: DockState = DockLayout.isExpanded(startState)
+        let fingerTarget: DockState =
+            DockLayout.isExpanded(startState)
             ? (expands ? startState : .collapsed)
             : (expands ? .search : startState)
         guard fingerTarget == startState, let appState else { return fingerTarget }
+
         return appState
     }
 

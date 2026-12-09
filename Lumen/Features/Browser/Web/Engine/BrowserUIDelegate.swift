@@ -14,7 +14,8 @@ final class BrowserUIDelegate: NSObject, WKUIDelegate {
         windowFeatures: WKWindowFeatures
     ) -> WKWebView? {
         if let handler = onRequestNewWebView,
-            let popupWebView = handler(configuration, navigationAction) {
+            let popupWebView = handler(configuration, navigationAction)
+        {
             return popupWebView
         }
 
@@ -137,6 +138,7 @@ final class BrowserUIDelegate: NSObject, WKUIDelegate {
         let alert = UIAlertController(title: host ?? "", message: message, preferredStyle: .alert)
         alert.addTextField { field in field.text = defaultText }
         alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in completionHandler(nil) })
+
         alert.addAction(
             UIAlertAction(title: "OK", style: .default) { _ in
                 completionHandler(alert.textFields?.first?.text ?? defaultText)

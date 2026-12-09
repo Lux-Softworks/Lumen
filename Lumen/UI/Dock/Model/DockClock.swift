@@ -24,7 +24,9 @@ final class DockClock {
         let groups = Dictionary(grouping: actions, by: \.offset)
         for offset in groups.keys.sorted() {
             guard generation == runGeneration else { return }
+
             let groupActions = groups[offset, default: []].map(\.action)
+
             if offset == 0 {
                 performGroup(groupActions, generation: runGeneration, perform: perform)
             } else {
@@ -40,9 +42,12 @@ final class DockClock {
         scheduler.cancelAll()
     }
 
-    private func performGroup(_ groupActions: [DockAction], generation runGeneration: Int, perform: (DockAction) -> Void) {
+    private func performGroup(
+        _ groupActions: [DockAction], generation runGeneration: Int, perform: (DockAction) -> Void
+    ) {
         for action in groupActions {
             guard generation == runGeneration else { return }
+
             perform(action)
         }
     }

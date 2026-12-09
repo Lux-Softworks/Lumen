@@ -106,6 +106,7 @@ struct ProgressView: View {
 
                 Task { @MainActor in
                     try? await Task.sleep(nanoseconds: 300_000_000)
+
                     guard self.isFinishing else { return }
 
                     withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) {
@@ -113,6 +114,7 @@ struct ProgressView: View {
                     }
 
                     try? await Task.sleep(nanoseconds: 300_000_000)
+
                     guard self.isFinishing else { return }
 
                     var transaction = Transaction(animation: .none)

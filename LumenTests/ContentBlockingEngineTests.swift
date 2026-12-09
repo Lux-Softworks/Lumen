@@ -85,9 +85,11 @@ struct BrowserEnginePolicyTests {
 struct BlockedTrackerCountTests {
     @Test func trackersOnAPageWithBlockingOnAreCountedByHost() throws {
         let interceptor = NetworkInterceptor(detector: ThreatDetector())
+
         interceptor.trackerBlockList = TrackerBlockList(entries: [
             DisconnectEntry(categoryKey: "Advertising", entityName: "AdCo", domains: ["adco.net"])
         ])
+
         interceptor.beginPage(try #require(URL(string: "https://news.example/")), blocksTrackers: true)
 
         interceptor.recordResourceURLs([
@@ -100,9 +102,11 @@ struct BlockedTrackerCountTests {
 
     @Test func trackersOnAPageWithBlockingOffAreNotCounted() throws {
         let interceptor = NetworkInterceptor(detector: ThreatDetector())
+
         interceptor.trackerBlockList = TrackerBlockList(entries: [
             DisconnectEntry(categoryKey: "Advertising", entityName: "AdCo", domains: ["adco.net"])
         ])
+
         interceptor.beginPage(try #require(URL(string: "https://news.example/")), blocksTrackers: false)
 
         interceptor.recordResourceURLs([try #require(URL(string: "https://px.adco.net/a.gif"))])
@@ -112,9 +116,11 @@ struct BlockedTrackerCountTests {
 
     @Test func startingANewPageResetsTheCount() throws {
         let interceptor = NetworkInterceptor(detector: ThreatDetector())
+
         interceptor.trackerBlockList = TrackerBlockList(entries: [
             DisconnectEntry(categoryKey: "Advertising", entityName: "AdCo", domains: ["adco.net"])
         ])
+
         interceptor.beginPage(try #require(URL(string: "https://news.example/")), blocksTrackers: true)
         interceptor.recordResourceURLs([try #require(URL(string: "https://px.adco.net/a.gif"))])
 

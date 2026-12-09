@@ -70,11 +70,13 @@ struct PillStateTests {
 
     @Test func glassAndSearchRowOverlapSoThePillIsNeverBlank() {
         let glassOpacity = PillState.rampOpacity(progress: 0.25, from: PillState.glassFadedOutProgress, to: 0)
+
         let searchRowOpacity = PillState.rampOpacity(
             progress: 0.25,
             from: PillState.searchRowStartProgress,
             to: PillState.searchRowSettledProgress
         )
+
         #expect(glassOpacity > 0)
         #expect(searchRowOpacity > 0)
     }

@@ -30,6 +30,7 @@ private final class FakeDockScheduler: DockScheduler {
             .filter { $0.element.time <= time }
             .sorted { ($0.element.time, $0.offset) < ($1.element.time, $1.offset) }
         pending.removeAll { $0.time <= time }
+
         for entry in due {
             entry.element.work()
         }
@@ -81,6 +82,7 @@ struct DockClockTests {
             ],
             origin: 0
         ) { performed.append($0) }
+
         scheduler.advance(to: 0.3)
 
         #expect(performed == [.unfocusField, .focusField, .submitSwap])
@@ -193,6 +195,7 @@ struct DockClockTests {
             performed.append(action)
             clock.cancel()
         }
+
         scheduler.advance(to: 0.3)
 
         #expect(performed == [.focusField])

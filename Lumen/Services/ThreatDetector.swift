@@ -220,7 +220,6 @@ final class ThreatDetector {
         guard let tracker = lookupTracker(domain: domain) else { return nil }
 
         let severity: ThreatSeverity
-
         switch tracker.category {
         case .advertising:
             severity = .high
@@ -351,11 +350,14 @@ final class ThreatDetector {
         let dataRisk: [DataCategory] = suspiciousParams.compactMap { param in
             let lower = param.lowercased()
             if lower.contains("email") || lower.contains("mail") { return .personalIdentifiers }
+
             if lower.contains("lat") || lower.contains("lon") || lower.contains("location") {
                 return .locationData
             }
+
             if lower.contains("fingerprint") || lower.contains("fp") { return .deviceFingerprint }
             if lower.contains("device") || lower.contains("id") { return .personalIdentifiers }
+
             return .browsingHistory
         }
 
@@ -387,13 +389,13 @@ final class ThreatDetector {
             }
 
             let keys = Set(queryItems.map { $0.name.lowercased() })
+
             let syncKeys: Set<String> = [
                 "partner", "partner_id", "sync", "sync_id", "cookie_id", "match", "cm", "csync"
             ]
 
             return !keys.isDisjoint(with: syncKeys)
         }()
-
         guard hasCookieSyncIndicators else { return nil }
 
         return ThreatEvent(
@@ -442,6 +444,7 @@ final class ThreatDetector {
         let parts = domain.split(separator: ".")
         if parts.count > 2 {
             let parent = parts.suffix(2).joined(separator: ".")
+
             return knownTrackers[parent]
         }
 

@@ -15,6 +15,7 @@ enum DateQueryParser {
         if let result = parseBetween(in: lower, query: query, now: now, calendar: cal) {
             return result
         }
+
         if let result = parseSince(in: lower, query: query, now: now, calendar: cal) {
             return result
         }
@@ -22,6 +23,7 @@ enum DateQueryParser {
         if let (phrase, interval) = resolveAnchor(in: lower, now: now, calendar: cal, allowBareWeekday: false) {
             return makeParsed(query: query, phrase: phrase, range: interval)
         }
+
         return nil
     }
 
@@ -56,6 +58,7 @@ enum DateQueryParser {
         let start = min(aResolved.start, bResolved.start)
         let end = max(aResolved.end, bResolved.end)
         let phrase = String(lower[fullR]).trimmingCharacters(in: .whitespaces)
+
         return makeParsed(query: query, phrase: phrase, range: DateInterval(start: start, end: end))
     }
 
@@ -75,6 +78,7 @@ enum DateQueryParser {
 
         let phrase = String(lower[fullR]).trimmingCharacters(in: .whitespaces)
         let interval = DateInterval(start: anchorInt.start, end: max(anchorInt.start, now))
+
         return makeParsed(query: query, phrase: phrase, range: interval)
     }
 
@@ -88,12 +92,14 @@ enum DateQueryParser {
             of: #"\b(?:past|last|previous)\s+(\d{1,3})\s+(?:days?|weeks?|months?|years?)\b"#,
             options: .regularExpression
         ),
-            let interval = relativeNUnitInterval(phrase: String(text[r]), now: now, calendar: calendar) {
+            let interval = relativeNUnitInterval(phrase: String(text[r]), now: now, calendar: calendar)
+        {
             return (String(text[r]), interval)
         }
 
         if let r = text.range(
-            of: #"\b(?:in\s+)?q([1-4])(?:\s+(\d{4}))?\b"#, options: [.regularExpression, .caseInsensitive]) {
+            of: #"\b(?:in\s+)?q([1-4])(?:\s+(\d{4}))?\b"#, options: [.regularExpression, .caseInsensitive])
+        {
             let phrase = String(text[r])
             if let interval = quarterInterval(phrase: phrase, now: now, calendar: calendar) {
                 return (phrase, interval)
@@ -127,34 +133,55 @@ enum DateQueryParser {
         }
 
         let candidates: [(pattern: String, build: () -> DateInterval?)] = [
-            (#"\byesterday\b"#, {
-                guard let y = calendar.date(byAdding: .day, value: -1, to: now) else { return nil }
-                return calendar.dateInterval(of: .day, for: y)
-            }),
+            (
+                #"\byesterday\b"#,
+                {
+                    guard let y = calendar.date(byAdding: .day, value: -1, to: now) else { return nil }
+
+                    return calendar.dateInterval(of: .day, for: y)
+                }
+            ),
             (#"\btoday\b"#, { calendar.dateInterval(of: .day, for: now) }),
             (#"\b(?:this|current)\s+week\b"#, { calendar.dateInterval(of: .weekOfYear, for: now) }),
-            (#"\b(?:last|past|previous)\s+week\b"#, {
-                guard let p = calendar.date(byAdding: .weekOfYear, value: -1, to: now) else { return nil }
-                return calendar.dateInterval(of: .weekOfYear, for: p)
-            }),
+            (
+                #"\b(?:last|past|previous)\s+week\b"#,
+                {
+                    guard let p = calendar.date(byAdding: .weekOfYear, value: -1, to: now) else { return nil }
+
+                    return calendar.dateInterval(of: .weekOfYear, for: p)
+                }
+            ),
             (#"\b(?:this|current)\s+month\b"#, { calendar.dateInterval(of: .month, for: now) }),
-            (#"\b(?:last|past|previous)\s+month\b"#, {
-                guard let p = calendar.date(byAdding: .month, value: -1, to: now) else { return nil }
-                return calendar.dateInterval(of: .month, for: p)
-            }),
+            (
+                #"\b(?:last|past|previous)\s+month\b"#,
+                {
+                    guard let p = calendar.date(byAdding: .month, value: -1, to: now) else { return nil }
+
+                    return calendar.dateInterval(of: .month, for: p)
+                }
+            ),
             (#"\b(?:this|current)\s+year\b"#, { calendar.dateInterval(of: .year, for: now) }),
-            (#"\b(?:last|past|previous)\s+year\b"#, {
-                guard let p = calendar.date(byAdding: .year, value: -1, to: now) else { return nil }
-                return calendar.dateInterval(of: .year, for: p)
-            }),
-            (#"\brecently\b"#, {
-                guard let s = calendar.date(byAdding: .day, value: -7, to: now) else { return nil }
-                return DateInterval(start: s, end: now)
-            })
+            (
+                #"\b(?:last|past|previous)\s+year\b"#,
+                {
+                    guard let p = calendar.date(byAdding: .year, value: -1, to: now) else { return nil }
+
+                    return calendar.dateInterval(of: .year, for: p)
+                }
+            ),
+            (
+                #"\brecently\b"#,
+                {
+                    guard let s = calendar.date(byAdding: .day, value: -7, to: now) else { return nil }
+
+                    return DateInterval(start: s, end: now)
+                }
+            )
         ]
         for (pattern, build) in candidates {
             if let r = text.range(of: pattern, options: .regularExpression),
-                let interval = build() {
+                let interval = build()
+            {
                 return (String(text[r]), interval)
             }
         }
@@ -229,6 +256,7 @@ enum DateQueryParser {
         guard let start = calendar.date(byAdding: component, value: -max(1, n), to: now) else {
             return nil
         }
+
         return DateInterval(start: start, end: now)
     }
 
@@ -241,9 +269,11 @@ enum DateQueryParser {
 
         let curYear = calendar.component(.year, from: now)
         var year = curYear
+
         if match.numberOfRanges >= 3,
             let yR = Range(match.range(at: 2), in: phrase),
-            let y = Int(phrase[yR]) {
+            let y = Int(phrase[yR])
+        {
             year = y
         }
 
@@ -263,13 +293,16 @@ enum DateQueryParser {
         guard let start = calendar.date(from: startComps),
             let end = calendar.date(from: endComps)
         else { return nil }
+
         return DateInterval(start: start, end: end)
     }
 
     private static func monthInterval(phrase: String, now: Date, calendar: Calendar) -> DateInterval? {
         let lowerPhrase = phrase.lowercased()
         var matchedMonth: Int?
+
         for (name, num) in monthMap.sorted(by: { $0.key.count > $1.key.count })
+
         where lowerPhrase.range(of: #"\b\#(name)\b"#, options: .regularExpression) != nil {
             matchedMonth = num
             break
@@ -280,8 +313,10 @@ enum DateQueryParser {
         let curYear = calendar.component(.year, from: now)
         let curMonth = calendar.component(.month, from: now)
         var year = curMonth >= monthNum ? curYear : curYear - 1
+
         if let yR = lowerPhrase.range(of: #"\b(?:19\d{2}|20\d{2}|21\d{2})\b"#, options: .regularExpression),
-            let y = Int(lowerPhrase[yR]) {
+            let y = Int(lowerPhrase[yR])
+        {
             year = y
         }
 
@@ -293,6 +328,7 @@ enum DateQueryParser {
         guard let start = calendar.date(from: startComps),
             let interval = calendar.dateInterval(of: .month, for: start)
         else { return nil }
+
         return interval
     }
 
@@ -310,13 +346,16 @@ enum DateQueryParser {
             let interval = calendar.dateInterval(of: .year, for: start)
         else { return nil }
         guard interval.start <= now else { return nil }
+
         return interval
     }
 
     private static func weekdayInterval(phrase: String, now: Date, calendar: Calendar) -> DateInterval? {
         let lowerPhrase = phrase.lowercased()
         var matched: Int?
+
         for (name, num) in weekdayMap.sorted(by: { $0.key.count > $1.key.count })
+
         where lowerPhrase.range(of: #"\b\#(name)\b"#, options: .regularExpression) != nil {
             matched = num
             break
@@ -327,12 +366,12 @@ enum DateQueryParser {
         let isLastModifier = lowerPhrase.range(of: #"\b(?:last|past|previous)\b"#, options: .regularExpression) != nil
         let currentWeekday = calendar.component(.weekday, from: now)
         var diff = (currentWeekday - target + 7) % 7
-
         if diff == 0 && isLastModifier {
             diff = 7
         }
 
         guard let day = calendar.date(byAdding: .day, value: -diff, to: now) else { return nil }
+
         return calendar.dateInterval(of: .day, for: day)
     }
 

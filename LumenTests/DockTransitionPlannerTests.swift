@@ -10,6 +10,7 @@ struct DockTransitionPlannerTests {
             runningIsSubmit: false,
             newState: .launchPeek
         )
+
         #expect(DockTransitionPlanner.plan(for: context) == .storePending)
     }
 
@@ -21,6 +22,7 @@ struct DockTransitionPlannerTests {
             runningIsSubmit: false,
             newState: .launchPeek
         )
+
         #expect(DockTransitionPlanner.plan(for: context) == .launch)
     }
 
@@ -32,6 +34,7 @@ struct DockTransitionPlannerTests {
             runningIsSubmit: false,
             newState: .search
         )
+
         #expect(DockTransitionPlanner.plan(for: context) == .rest)
     }
 
@@ -43,6 +46,7 @@ struct DockTransitionPlannerTests {
             runningIsSubmit: false,
             newState: .collapsed
         )
+
         #expect(DockTransitionPlanner.plan(for: context) == .rest)
     }
 
@@ -54,6 +58,7 @@ struct DockTransitionPlannerTests {
             runningIsSubmit: false,
             newState: .search
         )
+
         #expect(DockTransitionPlanner.plan(for: context) == .absorb)
     }
 
@@ -65,6 +70,7 @@ struct DockTransitionPlannerTests {
             runningIsSubmit: false,
             newState: .knowledge
         )
+
         #expect(DockTransitionPlanner.plan(for: context) == .absorb)
     }
 
@@ -76,6 +82,7 @@ struct DockTransitionPlannerTests {
             runningIsSubmit: false,
             newState: .submittingSearch
         )
+
         #expect(DockTransitionPlanner.plan(for: context) == .submit)
     }
 
@@ -87,6 +94,7 @@ struct DockTransitionPlannerTests {
             runningIsSubmit: false,
             newState: .browserSettings
         )
+
         #expect(DockTransitionPlanner.plan(for: context) == .transition)
     }
 
@@ -98,6 +106,7 @@ struct DockTransitionPlannerTests {
             runningIsSubmit: false,
             newState: .collapsed
         )
+
         #expect(DockTransitionPlanner.plan(for: context) == .retarget(.transition))
     }
 
@@ -109,6 +118,7 @@ struct DockTransitionPlannerTests {
             runningIsSubmit: false,
             newState: .submittingSearch
         )
+
         #expect(DockTransitionPlanner.plan(for: context) == .retarget(.submit))
     }
 
@@ -120,6 +130,7 @@ struct DockTransitionPlannerTests {
             runningIsSubmit: true,
             newState: .search
         )
+
         #expect(DockTransitionPlanner.plan(for: context) == .deferUntilSubmitEnds)
     }
 
@@ -131,6 +142,7 @@ struct DockTransitionPlannerTests {
             runningIsSubmit: true,
             newState: .collapsed
         )
+
         #expect(DockTransitionPlanner.plan(for: context) == .absorb)
     }
 
@@ -142,6 +154,7 @@ struct DockTransitionPlannerTests {
             runningIsSubmit: true,
             newState: .submittingSearch
         )
+
         #expect(DockTransitionPlanner.plan(for: context) == .deferUntilSubmitEnds)
     }
 }

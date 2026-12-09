@@ -47,6 +47,7 @@ final class LaunchIntro: ObservableObject {
 
     func register(star: SettlingStar) {
         guard wantsStar else { return }
+
         self.star = star
         logPhase("star spinning")
     }
@@ -56,8 +57,10 @@ final class LaunchIntro: ObservableObject {
         guard let star else {
             logPhase("no star on screen")
             finish()
+
             return
         }
+
         phase = .settling
         logPhase("star settling")
         star.settle { [weak self] in
@@ -75,6 +78,7 @@ final class LaunchIntro: ObservableObject {
 
     private func revealTagline() {
         guard phase == .settling else { return }
+
         phase = .revealingTagline
         logPhase("tagline fading in")
         afterDelay(Self.taglineFadeSeconds) { [weak self] in
@@ -84,6 +88,7 @@ final class LaunchIntro: ObservableObject {
 
     private func finish() {
         guard phase != .finished else { return }
+
         phase = .finished
         logPhase("intro finished")
         let work = waitingWork

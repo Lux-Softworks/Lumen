@@ -70,11 +70,13 @@ final class HomeStarView: UIView, SettlingStar {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         gradientLayer.colors = [topColor, bottomColor]
+
         if pointSize != shownPointSize || topColor != shownTopColor {
             redrawShape(pointSize: pointSize, glowColor: topColor)
             shownPointSize = pointSize
             shownTopColor = topColor
         }
+
         CATransaction.commit()
     }
 
@@ -83,9 +85,11 @@ final class HomeStarView: UIView, SettlingStar {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         let center = CGPoint(x: bounds.midX, y: bounds.midY)
+
         for starLayer in [starGroup, glowLayer, gradientLayer] {
             starLayer.bounds = CGRect(origin: .zero, size: starSize)
         }
+
         starGroup.position = center
         glowLayer.position = CGPoint(x: starSize.width / 2, y: starSize.height / 2)
         gradientLayer.position = glowLayer.position
@@ -96,19 +100,27 @@ final class HomeStarView: UIView, SettlingStar {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
+
         guard let window else { return }
+
         glowLayer.rasterizationScale = window.screen.scale
+
         guard intro.wantsStar else { return }
+
         intro.register(star: self)
+
         guard !reduceMotion else { return }
+
         beginSpinning()
     }
 
     func settle(then completion: @escaping @MainActor () -> Void) {
         guard let spinBeganAt else {
             completion()
+
             return
         }
+
         let now = CACurrentMediaTime()
         let startAngle = StarSpin.angle(afterSpinning: now - spinBeganAt)
         let settle = StarSpin.settle(fromAngle: startAngle)
@@ -119,6 +131,7 @@ final class HomeStarView: UIView, SettlingStar {
         CATransaction.setCompletionBlock {
             MainActor.assumeIsolated { completion() }
         }
+
         for turningLayer in [glowLayer, shapeLayer] {
             turningLayer.removeAnimation(forKey: Self.spinKey)
             turningLayer.setValue(settle.targetAngle, forKeyPath: Self.rotationKeyPath)
@@ -127,11 +140,14 @@ final class HomeStarView: UIView, SettlingStar {
             animation.toValue = settle.targetAngle
             animation.duration = settle.duration
             animation.beginTime = turningLayer.convertTime(now, from: nil)
+
             animation.timingFunction = CAMediaTimingFunction(
                 controlPoints: Float(firstPoint.x), Float(firstPoint.y), Float(secondPoint.x), Float(secondPoint.y)
             )
+
             turningLayer.add(animation, forKey: Self.settleKey)
         }
+
         CATransaction.commit()
         self.spinBeganAt = nil
     }
@@ -139,6 +155,7 @@ final class HomeStarView: UIView, SettlingStar {
     private func beginSpinning() {
         let now = CACurrentMediaTime()
         spinBeganAt = now
+
         for turningLayer in [glowLayer, shapeLayer] {
             let spin = CABasicAnimation(keyPath: Self.rotationKeyPath)
             spin.fromValue = 0
@@ -148,6 +165,7 @@ final class HomeStarView: UIView, SettlingStar {
             spin.beginTime = turningLayer.convertTime(now, from: nil)
             turningLayer.add(spin, forKey: Self.spinKey)
         }
+
         let fadeIn = CABasicAnimation(keyPath: "opacity")
         fadeIn.fromValue = 0
         fadeIn.toValue = 1
@@ -159,6 +177,7 @@ final class HomeStarView: UIView, SettlingStar {
     private func redrawShape(pointSize: CGFloat, glowColor: CGColor) {
         let configuration = UIImage.SymbolConfiguration(pointSize: pointSize, weight: .regular)
         guard let symbol = UIImage(systemName: Self.symbolName, withConfiguration: configuration) else { return }
+
         starSize = symbol.size
         shapeLayer.contents = Self.render(symbol, in: .black)
         glowLayer.contents = Self.render(symbol, in: UIColor(cgColor: glowColor))

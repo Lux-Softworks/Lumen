@@ -40,17 +40,21 @@ final class DockRootView: UIView {
 
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         guard state != .launchPeek else { return nil }
+
         let sheetTop = (sheet.layer.presentation() ?? sheet.layer).frame.minY
         let pointInSheet = CGPoint(x: point.x, y: point.y - sheetTop)
         let isOnSheet = point.y >= sheetTop
         let isOnKnowledgeBand = sheet.acceptsKnowledgeBand && sheet.knowledgeBandContains(pointInSheet)
         if isOnSheet || isOnKnowledgeBand {
             let hit = super.hitTest(point, with: event)
+
             return hit === self ? nil : hit
         }
+
         if (backdrop.layer.presentation() ?? backdrop.layer).opacity > 0 {
             return backdrop
         }
+
         return nil
     }
 }

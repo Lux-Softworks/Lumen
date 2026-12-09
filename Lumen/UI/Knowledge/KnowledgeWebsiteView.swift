@@ -187,6 +187,7 @@ struct KnowledgeWebsiteView: View {
                         Label("Export", systemImage: "square.and.arrow.up")
                     }
                 }
+
                 if let onDeletePage {
                     Button(role: .destructive) {
                         onDeletePage(page)
@@ -252,6 +253,7 @@ private struct ShimmerBar: View {
             scrollDepth: 0.9
         )
     ]
+
     let website = Website(domain: "example.com", displayName: "Swift.org")
     let vm = KnowledgeWebsiteViewModel(website: website, pages: pages)
     KnowledgeWebsiteView(viewModel: vm, onBack: {})

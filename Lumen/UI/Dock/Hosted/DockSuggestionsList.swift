@@ -98,9 +98,12 @@ struct DockSuggestionsList: View {
         if oldId != nil && oldId != newId {
             Haptics.fire(.tap)
         }
+
         callbacks.onEditingSuggestionChange(newId != nil && newId != DockHostedModel.typedRowId)
+
         if let newId, newId != DockHostedModel.typedRowId,
-            let suggestion = model.searchSuggestions.first(where: { $0.id == newId }) {
+            let suggestion = model.searchSuggestions.first(where: { $0.id == newId })
+        {
             withTransaction(Transaction(animation: nil)) {
                 model.text = suggestion.text
             }
@@ -175,15 +178,18 @@ private struct SearchSuggestionRow: View {
 
     private func recomputeAttr() {
         var result = AttributedString(suggestion.text)
+
         if !query.isEmpty {
             var searchRange = suggestion.text.startIndex..<suggestion.text.endIndex
             while let range = suggestion.text.range(of: query, options: .caseInsensitive, range: searchRange) {
                 if let attrRange = Range(range, in: result) {
                     result[attrRange].foregroundColor = palette.accent
                 }
+
                 searchRange = range.upperBound..<suggestion.text.endIndex
             }
         }
+
         cachedAttr = result
     }
 }

@@ -77,6 +77,7 @@ enum ExportPayloadBuilder {
         guard let website = try await storage.fetchWebsite(id: websiteID) else {
             return ExportPayload(topics: [], websites: [], pages: [], annotations: [], embeddings: [])
         }
+
         let pages = try await storage.fetchPages(websiteID: websiteID)
         let topics = try await resolveTopics(for: [website], storage: storage)
         let annotations = try await aggregateAnnotations(for: pages, storage: storage)
@@ -97,6 +98,7 @@ enum ExportPayloadBuilder {
         guard let page = try await storage.fetchPage(pageID: pageID) else {
             return ExportPayload(topics: [], websites: [], pages: [], annotations: [], embeddings: [])
         }
+
         let website = try await storage.fetchWebsite(id: page.websiteID)
         let websites = website.map { [$0] } ?? []
         let topics = try await resolveTopics(for: websites, storage: storage)
@@ -136,8 +138,11 @@ enum ExportPayloadBuilder {
         )
     }
 
-    private static func aggregatePages(for websites: [Website], storage: KnowledgeStorage) async throws -> [PageContent] {
+    private static func aggregatePages(
+        for websites: [Website], storage: KnowledgeStorage
+    ) async throws -> [PageContent] {
         guard !websites.isEmpty else { return [] }
+
         return try await storage.fetchPages(websiteIDs: websites.map { $0.id })
     }
 
@@ -145,12 +150,14 @@ enum ExportPayloadBuilder {
         for pages: [PageContent], storage: KnowledgeStorage
     ) async throws -> [Annotation] {
         guard !pages.isEmpty else { return [] }
+
         return try await storage.fetchAnnotations(pageIDs: pages.map { $0.id })
     }
 
     private static func resolveTopics(for websites: [Website], storage: KnowledgeStorage) async throws -> [Topic] {
         let topicIDs = Set(websites.compactMap { $0.topicID })
         guard !topicIDs.isEmpty else { return [] }
+
         let allTopics = try await storage.fetchAllTopics()
 
         return allTopics.filter { topicIDs.contains($0.id) }

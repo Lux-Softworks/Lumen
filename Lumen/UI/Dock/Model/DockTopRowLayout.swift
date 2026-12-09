@@ -34,6 +34,7 @@ nonisolated enum DockTopRowLayout {
         let slotTop = (rowHeight - slotHeight) / 2
         let fieldWidth = searchFieldWidth(for: geometry)
         let trailingClusterWidth = rowWidth / 2
+
         return DockTopRowFrames(
             magGlass: magGlassFrame(for: geometry),
             leadingSlot: CGRect(x: 0, y: slotTop, width: leadingSlotMaximumWidth, height: slotHeight),
@@ -65,6 +66,7 @@ nonisolated enum DockTopRowLayout {
 
     static func closedEyesSize(magGlassSize: Double) -> CGSize {
         let scale = incognitoEyesPointSize(magGlassSize: magGlassSize) / closedEyesDesignPointSize
+
         return CGSize(
             width: closedEyesDesignSize.width * scale,
             height: closedEyesDesignSize.height * scale
@@ -73,6 +75,7 @@ nonisolated enum DockTopRowLayout {
 
     static func incognitoLabelShare(labelWidth: Double, padding: Double, isIncognitoActive: Bool) -> Double {
         guard isIncognitoActive else { return 0 }
+
         return 3 * padding + labelWidth + incognitoLabelSpacing
     }
 
@@ -83,21 +86,26 @@ nonisolated enum DockTopRowLayout {
     ) -> DockFieldLimit {
         let frame = DockLayout.frame(for: state, geometry: geometry, carryingCoverFrom: nil, content: content)
         let trailingEdge = limitEdge(of: frame, geometry: geometry)
+
         return DockFieldLimit(
             trailingEdge: trailingEdge,
             visibleWidth: trailingEdge - frame[.trailingContentInset] - restingLeadingEdge(of: frame)
         )
     }
 
-    static func fadeEncroachment(frame: DockFrame, geometry: DockGeometry, edgeInset: Double, searchTextX: Double) -> Double {
+    static func fadeEncroachment(
+        frame: DockFrame, geometry: DockGeometry, edgeInset: Double, searchTextX: Double
+    ) -> Double {
         let riderEncroachment = edgeInset + searchTextX
         let fieldTrailingEdge = restingLeadingEdge(of: frame) + searchTextX + searchFieldWidth(for: geometry)
         let displayedLimit = limitEdge(of: frame, geometry: geometry) - frame[.trailingContentInset] - edgeInset
+
         return max(0, riderEncroachment, fieldTrailingEdge - displayedLimit)
     }
 
     static func textEdgeFadeStart(width: Double) -> Double {
         guard width > 0 else { return 0 }
+
         return max(width - fieldFadeWidth, 0) / width
     }
 
@@ -112,6 +120,7 @@ nonisolated enum DockTopRowLayout {
     private static func magGlassFrame(for geometry: DockGeometry) -> CGRect {
         let size = geometry.magGlassSize
         let centreY = DockLayout.collapsedHeight / 2 - Double(PillState.edgeGap)
+
         return CGRect(x: geometry.rowWidth / 2 - size / 2, y: centreY - size / 2, width: size, height: size)
     }
 
@@ -119,6 +128,7 @@ nonisolated enum DockTopRowLayout {
         let search = DockLayout.frame(for: .search, geometry: geometry, carryingCoverFrom: nil)
         let toggleWidth = geometry.magGlassSize * incognitoToggleScale
         let trailingReserve = trailingClusterLeadingPadding + toggleWidth + search[.trailingContentInset]
+
         return geometry.rowWidth - restingLeadingEdge(of: search) - trailingReserve
     }
 }

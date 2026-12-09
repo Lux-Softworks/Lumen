@@ -88,6 +88,7 @@ final class DownloadHandler: NSObject, WKDownloadDelegate {
         if disposition.contains("attachment") { return true }
 
         let contentType = (http.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased()
+
         let inlineTypes = [
             "text/html", "text/css", "text/javascript", "application/javascript",
             "application/x-javascript", "application/json", "application/xml",
@@ -103,6 +104,7 @@ final class DownloadHandler: NSObject, WKDownloadDelegate {
             "application/octet-stream", "application/vnd.",
             "application/msword", "application/x-tar", "application/gzip"
         ]
+
         return downloadableTypes.contains(where: { contentType.hasPrefix($0) })
     }
 }

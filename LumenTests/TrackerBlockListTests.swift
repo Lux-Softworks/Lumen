@@ -77,7 +77,8 @@ struct TrackerBlockListTests {
 
         let json = try TrackerBlockList.encode([rule])
 
-        #expect(json == #"[{"action":{"type":"block-cookies"},"trigger":{"load-type":["third-party"],"url-filter":".*"}}]"#)
+        #expect(
+            json == #"[{"action":{"type":"block-cookies"},"trigger":{"load-type":["third-party"],"url-filter":".*"}}]"#)
     }
 
     @Test func countsEachBlockedTrackerHostOnce() throws {

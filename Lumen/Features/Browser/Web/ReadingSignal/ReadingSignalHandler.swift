@@ -19,6 +19,7 @@ final class ReadingSignalHandler: NSObject, WKScriptMessageHandler {
         guard message.name == "readingSignal",
             let body = message.body as? [String: Any]
         else { return }
+
         process(body: body, webView: message.webView)
     }
 
@@ -39,6 +40,7 @@ final class ReadingSignalHandler: NSObject, WKScriptMessageHandler {
 
     func isExcluded(urlString: String) -> Bool {
         guard let host = URL(string: urlString)?.host?.lowercased() else { return true }
+
         for excluded in config.excludedHosts where host == excluded {
             return true
         }

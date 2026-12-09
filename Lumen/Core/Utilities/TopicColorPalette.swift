@@ -23,17 +23,21 @@ enum TopicColorPalette {
 
     static func hex(for name: String) -> String {
         guard !hexColors.isEmpty else { return "#7F7F7F" }
+
         let key = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let index = Int(stableHash(key) % UInt64(hexColors.count))
+
         return hexColors[index]
     }
 
     private static func stableHash(_ string: String) -> UInt64 {
         var hash: UInt64 = 0xcbf29ce484222325
+
         for byte in string.utf8 {
             hash ^= UInt64(byte)
             hash = hash &* 0x100000001b3
         }
+
         return hash
     }
 }

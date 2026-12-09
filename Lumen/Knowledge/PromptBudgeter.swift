@@ -28,6 +28,7 @@ enum PromptBudgeter {
 
         let context = buildContext(
             sources: sources, budget: sourcesBudget, substance: substance, includeReadDates: includeReadDates)
+
         let (highlightsBlock, highlightsGuideline) = buildHighlights(highlights: highlights, budget: highlightsBudget)
         let historyBlock = buildHistory(history: history, budget: historyBudget, summary: conversationSummary)
 
@@ -43,6 +44,7 @@ enum PromptBudgeter {
         let f = DateFormatter()
         f.dateStyle = .medium
         f.timeStyle = .none
+
         return f
     }()
 
@@ -53,6 +55,7 @@ enum PromptBudgeter {
         guard !top.isEmpty, budget > 0 else { return "" }
 
         let perSource = max(minSourceChars, budget / top.count)
+
         return top.map { page -> String in
             let baseLabel = page.title ?? page.domain
             let label: String =
@@ -69,6 +72,7 @@ enum PromptBudgeter {
             } else {
                 material = String(page.content.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300))
             }
+
             return "\(label): \(String(material.prefix(perSource)))"
         }.joined(separator: "\n\n")
     }
@@ -89,8 +93,10 @@ enum PromptBudgeter {
         for highlight in cleaned.prefix(6) {
             let available = lineBudget - used
             if available < 30 { break }
+
             let take = min(highlight.count, min(available - 6, 240))
             if take <= 0 { break }
+
             let line = "- \"\(String(highlight.prefix(take)))\""
             lines.append(line)
             used += line.count + 1
@@ -101,6 +107,7 @@ enum PromptBudgeter {
         let block = header + lines.joined(separator: "\n")
         let guideline =
             "\n- When user-highlighted passages are present, weight them heavily — user explicitly marked them as important."
+
         return (block, guideline)
     }
 
@@ -122,20 +129,25 @@ enum PromptBudgeter {
 
         let recentUsers = history.suffix(6).filter { $0.role == "user" }.suffix(2)
         var priorQuestions: [String] = []
+
         for turn in recentUsers {
             let available = budget - used
             if available < 40 { break }
+
             let take = min(turn.text.count, min(available - 10, 160))
             if take <= 0 { break }
+
             let body = String(turn.text.prefix(take))
             priorQuestions.append("- \(body)")
             used += body.count + 4
         }
+
         if !priorQuestions.isEmpty {
             lines.append("Recent user questions:\n" + priorQuestions.joined(separator: "\n"))
         }
 
         guard !lines.isEmpty else { return "" }
+
         return "\n\n" + lines.joined(separator: "\n\n")
     }
 }

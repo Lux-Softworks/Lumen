@@ -25,6 +25,7 @@ nonisolated enum DockMotion {
     ) -> [DockProperty: DockKeyframes] {
         let window = sequence.duration - elapsed
         guard window > 0 else { return [:] }
+
         let samples = sampleTimes(sequence: sequence, from: elapsed)
         let appearances = samples.map {
             DockAppearance.make(frame: sequence.frame(at: $0.evaluationTime), geometry: geometry)
@@ -32,12 +33,16 @@ nonisolated enum DockMotion {
         let final = DockAppearance.make(frame: sequence.finalFrame, geometry: geometry)
         let keyTimes = normalizedKeyTimes(of: samples, from: elapsed, window: window)
         var result: [DockProperty: DockKeyframes] = [:]
+
         for property in DockProperty.allCases {
             var offsets = appearances.map { $0[property] - final[property] }
             offsets[offsets.count - 1] = 0
+
             guard offsets.contains(where: { abs($0) > negligibleOffset }) else { continue }
+
             result[property] = DockKeyframes(begin: elapsed, duration: window, keyTimes: keyTimes, offsets: offsets)
         }
+
         return result
     }
 
@@ -45,6 +50,7 @@ nonisolated enum DockMotion {
         var keyTimes = samples.map { ($0.time - elapsed) / window }
         keyTimes[0] = 0
         keyTimes[keyTimes.count - 1] = 1
+
         return keyTimes
     }
 
@@ -66,6 +72,7 @@ nonisolated enum DockMotion {
                 Sample(time: $0, evaluationTime: $0, rank: 1)
             ]
         }
+
         return (gridSamples + jumpSamples).sorted { ($0.time, $0.rank) < ($1.time, $1.rank) }
     }
 
@@ -73,6 +80,7 @@ nonisolated enum DockMotion {
         let times = sequence.segments
             .filter { $0.curve == .instant && $0.start > elapsed && $0.start < sequence.duration }
             .map(\.start)
+
         return Array(Set(times)).sorted()
     }
 }

@@ -9,6 +9,7 @@ struct SemanticTopicRankTests {
             (name: "Technology", score: 0.41),
             (name: "Food", score: 0.12)
         ])
+
         #expect(result.best == "AI")
         #expect(result.candidates == ["AI", "Programming", "Technology"])
     }
@@ -18,6 +19,7 @@ struct SemanticTopicRankTests {
             (name: "AI", score: 0.502),
             (name: "Programming", score: 0.499)
         ])
+
         #expect(result.best == "AI")
         #expect(result.candidates == ["AI", "Programming"])
     }
@@ -27,6 +29,7 @@ struct SemanticTopicRankTests {
             (name: "AI", score: 0.10),
             (name: "Food", score: 0.05)
         ])
+
         #expect(result.best == nil)
         #expect(result.candidates.isEmpty)
     }
@@ -36,6 +39,7 @@ struct SemanticTopicRankTests {
             (name: "AI", score: 0.55),
             (name: "Food", score: 0.08)
         ])
+
         #expect(result.candidates == ["AI"])
     }
 }

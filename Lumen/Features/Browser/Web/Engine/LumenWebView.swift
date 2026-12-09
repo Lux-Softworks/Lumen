@@ -8,6 +8,7 @@ final class LumenWebView: WKWebView {
     private lazy var removeMenuInteraction: UIEditMenuInteraction = {
         let interaction = UIEditMenuInteraction(delegate: self)
         addInteraction(interaction)
+
         return interaction
     }()
 
@@ -15,6 +16,7 @@ final class LumenWebView: WKWebView {
         if action == #selector(lumenHighlight(_:)) {
             return true
         }
+
         return super.canPerformAction(action, withSender: sender)
     }
 
@@ -31,11 +33,13 @@ final class LumenWebView: WKWebView {
                 title: "Highlight",
                 action: #selector(lumenHighlight(_:))
             )
+
             builder.insertChild(
                 UIMenu(options: .displayInline, children: [cmd]),
                 atStartOfMenu: .standardEdit
             )
         }
+
         super.buildMenu(with: builder)
     }
 
@@ -46,10 +50,12 @@ final class LumenWebView: WKWebView {
         pendingRemoveAnnotationID = annotationID
 
         let point = CGPoint(x: rect.midX, y: rect.maxY)
+
         let config = UIEditMenuConfiguration(
             identifier: "lumen-remove-highlight" as NSString,
             sourcePoint: point
         )
+
         removeMenuInteraction.presentEditMenu(with: config)
     }
 }

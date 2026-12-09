@@ -30,6 +30,7 @@ final class AnnotationHandler: NSObject, WKScriptMessageHandler {
                     _ = try await KnowledgeStorage.shared.saveAnnotation(
                         url: url, text: text, prefix: prefix, suffix: suffix
                     )
+
                     if let wv = webView {
                         await MainActor.run { Self.applyAll(webView: wv) }
                     }
@@ -41,6 +42,7 @@ final class AnnotationHandler: NSObject, WKScriptMessageHandler {
 
             Task { [weak webView] in
                 guard let wv = webView, wv.window != nil else { return }
+
                 await KnowledgeCaptureService.shared.captureForHighlight(url: url, webView: wv)
             }
 
@@ -64,6 +66,7 @@ final class AnnotationHandler: NSObject, WKScriptMessageHandler {
     @MainActor
     static func applyAll(webView: WKWebView) {
         guard let urlString = webView.url?.absoluteString else { return }
+
         let normalized = PageContent.normalizeURL(urlString)
 
         Task { [weak webView] in

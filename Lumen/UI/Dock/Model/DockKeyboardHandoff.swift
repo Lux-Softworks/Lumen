@@ -10,6 +10,7 @@ nonisolated struct DockKeyboardAnimation: Equatable, Sendable {
 
     init?(userInfo: [AnyHashable: Any], durationKey: String) {
         guard let duration = (userInfo[durationKey] as? NSNumber)?.doubleValue, duration > 0 else { return nil }
+
         self.duration = duration
     }
 }
@@ -27,6 +28,7 @@ nonisolated enum DockKeyboardHandoff {
         guard timeBase == .startingNow, !isSubmit, actions.contains(leadingUnfocus) else {
             return DockActionLead(unfocusesFirst: false, remaining: actions)
         }
+
         return DockActionLead(unfocusesFirst: true, remaining: actions.filter { $0 != leadingUnfocus })
     }
 
@@ -37,6 +39,7 @@ nonisolated enum DockKeyboardHandoff {
         isSubmitRunning: Bool
     ) -> DockSheetMove? {
         guard running.finalState.keepsSearchFieldFocused, !isSubmitRunning else { return nil }
+
         return settledDockMove(
             of: running,
             at: elapsed,
@@ -44,16 +47,23 @@ nonisolated enum DockKeyboardHandoff {
         )
     }
 
-    static func closingSheetMove(of running: DockSequence, at elapsed: Double, isSubmitRunning: Bool) -> DockSheetMove? {
+    static func closingSheetMove(
+        of running: DockSequence, at elapsed: Double, isSubmitRunning: Bool
+    ) -> DockSheetMove? {
         guard !running.finalState.keepsSearchFieldFocused, !isSubmitRunning else { return nil }
+
         return settledDockMove(of: running, at: elapsed, to: running.finalFrame[.sheetVisibleHeight])
     }
 
-    private static func settledDockMove(of running: DockSequence, at elapsed: Double, to target: Double) -> DockSheetMove? {
+    private static func settledDockMove(
+        of running: DockSequence, at elapsed: Double, to target: Double
+    ) -> DockSheetMove? {
         let current = running.frame(at: elapsed)
         guard abs(current[.dockOffset] - running.finalFrame[.dockOffset]) <= settledTolerance else { return nil }
+
         let move = DockSheetMove(from: current[.sheetVisibleHeight], to: target)
         guard abs(move.to - move.from) > settledTolerance else { return nil }
+
         return move
     }
 

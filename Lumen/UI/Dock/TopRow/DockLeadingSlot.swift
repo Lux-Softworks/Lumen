@@ -63,12 +63,15 @@ final class DockLeadingSlot: UIView {
         place(copyButton, in: CGRect(x: 0, y: buttonY, width: side, height: side))
         place(backButton, in: CGRect(x: backX, y: buttonY, width: side, height: side))
         place(forwardButton, in: CGRect(x: forwardX, y: buttonY, width: side, height: side))
+
         for glyph in [linkGlyph, backGlyph, forwardGlyph] {
             place(glyph, in: CGRect(x: 0, y: 0, width: side, height: side))
         }
+
         let settingsSide = Self.settingsButtonSide
         let settingsFrame = CGRect(x: 0, y: (Self.height - settingsSide) / 2, width: settingsSide, height: settingsSide)
         place(settingsButton, in: settingsFrame)
+
         for glyph in [gearGlyph, folderGlyph] {
             place(glyph, in: CGRect(x: 0, y: 0, width: settingsSide, height: settingsSide))
         }
@@ -82,7 +85,9 @@ final class DockLeadingSlot: UIView {
     func apply(state: DockState, canGoBack: Bool, canGoForward: Bool) {
         siteGroup.isUserInteractionEnabled = state == .siteSettings
         settingsButton.isUserInteractionEnabled = state == .browserSettings || state == .knowledge
+
         guard canGoBack != self.canGoBack || canGoForward != self.canGoForward else { return }
+
         self.canGoBack = canGoBack
         self.canGoForward = canGoForward
         backButton.isEnabled = canGoBack
@@ -114,6 +119,7 @@ final class DockLeadingSlot: UIView {
         }
         backButton.isEnabled = false
         forwardButton.isEnabled = false
+
         for button in [copyButton, backButton, forwardButton] {
             siteGroup.addSubview(button)
         }
@@ -137,12 +143,14 @@ final class DockLeadingSlot: UIView {
     private func configureSettingsButton() {
         settingsButton.accessibilityIdentifier = "bottombar.settings.expanded"
         settingsButton.isUserInteractionEnabled = false
+
         for (glyph, symbol) in [(gearGlyph, "gearshape.fill"), (folderGlyph, "folder.fill")] {
             glyph.image = UIImage(systemName: symbol)
             glyph.contentMode = .center
             glyph.layer.opacity = 0
             settingsButton.content.addSubview(glyph)
         }
+
         settingsButton.addAction(UIAction { [weak self] _ in self?.onSettings() }, for: .touchUpInside)
     }
 

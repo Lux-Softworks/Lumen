@@ -9,6 +9,7 @@ nonisolated enum DockRowSnap {
     ) -> CGFloat {
         let snapped = (projected / rowHeight).rounded() * rowHeight
         let maxOffset = max(0, contentHeight - containerHeight)
+
         return max(0, min(snapped, maxOffset))
     }
 }

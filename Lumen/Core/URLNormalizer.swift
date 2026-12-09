@@ -3,7 +3,6 @@ import Foundation
 nonisolated enum URLNormalizer {
     nonisolated static func displayKey(_ url: String) -> String {
         var normalized = url.lowercased().trimmingCharacters(in: .whitespaces)
-
         while normalized.hasSuffix("/") {
             normalized.removeLast()
         }
@@ -27,6 +26,7 @@ nonisolated enum URLNormalizer {
         }
 
         comps.fragment = nil
+
         if let items = comps.queryItems {
             let filtered = items.filter { !trackingParams.contains($0.name.lowercased()) }
             comps.queryItems = filtered.isEmpty ? nil : filtered
@@ -39,6 +39,7 @@ nonisolated enum URLNormalizer {
         while path.hasSuffix("/") { path.removeLast() }
 
         var result = host + path
+
         if let query = comps.query, !query.isEmpty {
             result += "?" + query
         }
@@ -48,6 +49,7 @@ nonisolated enum URLNormalizer {
 
     nonisolated static func extractDomain(_ url: String) -> String {
         guard let host = URL(string: url)?.host else { return "" }
+
         return host.replacingOccurrences(of: "www.", with: "")
     }
 

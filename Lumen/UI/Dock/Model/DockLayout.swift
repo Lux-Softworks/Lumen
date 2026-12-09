@@ -51,10 +51,13 @@ nonisolated enum DockLayout {
 
     static func sheetHeight(for state: DockState, geometry: DockGeometry) -> Double {
         let restingHeight = visibleHeight(for: state, screenHeight: geometry.screenHeight)
+
         guard state == .search, let keyboardHeight = geometry.keyboardHeight, keyboardHeight > 0 else {
             return restingHeight
         }
+
         let clearedHeight = max(keyboardHeight + searchClearanceAboveKeyboard, restingHeight)
+
         return min(clearedHeight, knowledgeRatio * geometry.screenHeight)
     }
 
@@ -91,7 +94,8 @@ nonisolated enum DockLayout {
         frame[.leadingSlotWidth] = leadingSlotWidth
         frame[.leadingSlotPadding] = leadingSlotWidth > 0 ? leadingSlotGap : 0
         frame[.leadingContentInset] = leadingContentInset(for: state)
-        frame[.trailingContentInset] = showsIncognitoToggle
+        frame[.trailingContentInset] =
+            showsIncognitoToggle
             ? incognitoToggleEdgeInset
             : glyphAlignedInset(buttonWidth: DockTopRowLayout.trailingButtonWidth, glyphWidth: reloadGlyphWidth)
         frame[.siteGroupAlpha] = opacity(if: isSiteSettings)
@@ -100,10 +104,13 @@ nonisolated enum DockLayout {
         frame[.folderAlpha] = opacity(if: isKnowledge)
         frame[.incognitoToggleAlpha] = opacity(if: showsIncognitoToggle)
         frame[.clearAlpha] = opacity(if: showsClearButton)
-        frame[.fieldTrailingReserve] = (isSiteSettings || showsClearButton ? DockTopRowLayout.trailingButtonWidth : 0)
+
+        frame[.fieldTrailingReserve] =
+            (isSiteSettings || showsClearButton ? DockTopRowLayout.trailingButtonWidth : 0)
             + (showsIncognitoToggle
                 ? geometry.magGlassSize * DockTopRowLayout.incognitoToggleScale + content.incognitoLabelShare
                 : 0)
+
         frame[.suggestionsAlpha] = opacity(if: showsSuggestions(in: state))
         frame[.settingsAlpha] = opacity(if: isBrowserSettings || isSiteSettings)
         frame[.knowledgeAlpha] = opacity(if: isKnowledge)
@@ -111,14 +118,17 @@ nonisolated enum DockLayout {
         for channel in DockChannel.coverChannels {
             frame[channel] = previous?[channel] ?? 0
         }
+
         return frame
     }
 
     static func trailingContentShift(from current: DockFrame, to target: DockFrame) -> [DockChannel: Double] {
         var shift: [DockChannel: Double] = [:]
+
         for channel in trailingContentChannels where target[channel] != current[channel] {
             shift[channel] = target[channel] - current[channel]
         }
+
         return shift
     }
 
@@ -137,7 +147,8 @@ nonisolated enum DockLayout {
     private static func leadingContentInset(for state: DockState) -> Double {
         switch state {
         case .siteSettings: glyphAlignedInset(buttonWidth: siteLinkButtonWidth, glyphWidth: siteLinkGlyphWidth)
-        case .browserSettings, .knowledge: glyphAlignedInset(buttonWidth: settingsButtonWidth, glyphWidth: settingsGlyphWidth)
+        case .browserSettings, .knowledge:
+            glyphAlignedInset(buttonWidth: settingsButtonWidth, glyphWidth: settingsGlyphWidth)
         default: searchTextEdgeInset
         }
     }

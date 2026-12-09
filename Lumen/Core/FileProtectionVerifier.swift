@@ -19,6 +19,7 @@ enum FileProtectionVerifier {
             log.error(
                 "protection unknown at \(file, privacy: .public):\(line, privacy: .public)"
             )
+
             return
         }
 
@@ -35,6 +36,7 @@ enum FileProtectionVerifier {
     ) {
         let fm = FileManager.default
         guard let children = try? fm.contentsOfDirectory(atPath: path) else { return }
+
         for child in children {
             assert(path: (path as NSString).appendingPathComponent(child), expected: expected)
         }

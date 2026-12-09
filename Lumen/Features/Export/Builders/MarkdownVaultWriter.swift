@@ -24,6 +24,7 @@ nonisolated enum MarkdownVaultWriter {
         try writeReadme(into: vaultDir, payload: payload)
         try writeTopics(into: topicsDir, payload: payload, toggles: toggles)
         try writeSites(into: sitesDir, payload: payload, toggles: toggles, filenamesByPageID: filenamesByPageID)
+
         try writePages(
             into: pagesDir,
             payload: payload,
@@ -55,10 +56,12 @@ nonisolated enum MarkdownVaultWriter {
 
         var candidate = base
         var suffix = 2
+
         while existing.contains(candidate) {
             candidate = "\(base)-\(suffix)"
             suffix += 1
         }
+
         existing.insert(candidate)
 
         return candidate + ".md"
@@ -74,10 +77,12 @@ nonisolated enum MarkdownVaultWriter {
         if !payload.topics.isEmpty {
             lines.append("## Topics")
             lines.append("")
+
             for topic in payload.topics.sorted(by: { $0.name < $1.name }) {
                 let slugName = slug(topic.name)
                 lines.append("- [[Topics/\(slugName)|\(topic.name)]]")
             }
+
             lines.append("")
         }
 
@@ -96,7 +101,9 @@ nonisolated enum MarkdownVaultWriter {
             lines.append("name: \(yamlEscape(topic.name))")
 
             if let color = topic.color { lines.append("color: \(yamlEscape(color))") }
+
             lines.append("website_count: \(topic.websiteCount)")
+
             if toggles.includeTimestamps {
                 lines.append("created_at: \(iso(topic.createdAt))")
             }
@@ -110,6 +117,7 @@ nonisolated enum MarkdownVaultWriter {
             if !sites.isEmpty {
                 lines.append("## Sites")
                 lines.append("")
+
                 for site in sites.sorted(by: { $0.displayName < $1.displayName }) {
                     lines.append("- [[Sites/\(slug(site.domain))|\(site.displayName)]]")
                 }
@@ -134,12 +142,14 @@ nonisolated enum MarkdownVaultWriter {
             lines.append("---")
             lines.append("domain: \(yamlEscape(site.domain))")
             lines.append("display_name: \(yamlEscape(site.displayName))")
+
             if let tID = site.topicID, let topic = topicByID[tID] {
                 lines.append("topic: \(yamlEscape(topic.name))")
             }
 
             lines.append("page_count: \(site.pageCount)")
             lines.append("total_words: \(site.totalWords)")
+
             if toggles.includeTimestamps {
                 lines.append("first_visit: \(iso(site.firstVisit))")
                 lines.append("last_visit: \(iso(site.lastVisit))")
@@ -162,6 +172,7 @@ nonisolated enum MarkdownVaultWriter {
 
                 for page in pages.sorted(by: { $0.timestamp > $1.timestamp }) {
                     guard let fname = filenamesByPageID[page.id] else { continue }
+
                     let label = page.displayTitle
                     let stem = String(fname.dropLast(3))
                     lines.append("- [[Pages/\(slug(site.domain))/\(stem)|\(label)]]")
@@ -184,6 +195,7 @@ nonisolated enum MarkdownVaultWriter {
         let total = payload.pages.count
         let topicByID = Dictionary(uniqueKeysWithValues: payload.topics.map { ($0.id, $0) })
         let siteByID = Dictionary(uniqueKeysWithValues: payload.websites.map { ($0.id, $0) })
+
         let annotationsByPageID: [String: [Annotation]] = Dictionary(
             grouping: payload.annotations, by: { $0.pageID ?? "" })
 
@@ -207,20 +219,26 @@ nonisolated enum MarkdownVaultWriter {
             } else {
                 lines.append("title: \(yamlEscape(page.url))")
             }
+
             lines.append("url: \(yamlEscape(page.url))")
             lines.append("domain: \(yamlEscape(domain))")
 
             if let topic = topic { lines.append("topic: \(yamlEscape(topic.name))") }
+
             if toggles.includeTimestamps {
                 lines.append("date: \(iso(page.timestamp))")
             }
+
             if let author = page.author, !author.isEmpty {
                 lines.append("author: \(yamlEscape(author))")
             }
+
             if let rt = page.readingTime {
                 lines.append("reading_time: \(rt)")
             }
+
             lines.append("word_count: \(page.wordCount)")
+
             if toggles.includeAISummaries, let summary = page.summary, !summary.isEmpty {
                 lines.append("summary: \(yamlEscape(summary))")
             }
@@ -232,9 +250,11 @@ nonisolated enum MarkdownVaultWriter {
 
             var crumbs: [String] = []
             crumbs.append("[[Sites/\(slug(domain))|\(domain)]]")
+
             if let topic = topic {
                 crumbs.append("[[Topics/\(slug(topic.name))|\(topic.name)]]")
             }
+
             lines.append(crumbs.joined(separator: " · "))
             lines.append("")
 
@@ -246,6 +266,7 @@ nonisolated enum MarkdownVaultWriter {
                     lines.append("")
                     lines.append("## Highlights")
                     lines.append("")
+
                     for ann in anns {
                         let quote = ann.text.replacingOccurrences(of: "\n", with: " ")
                         lines.append("> \(quote)")
@@ -255,6 +276,7 @@ nonisolated enum MarkdownVaultWriter {
             }
 
             let body = lines.joined(separator: "\n")
+
             try body.data(using: .utf8)?.write(
                 to: domainDir.appendingPathComponent(filename),
                 options: .atomic
@@ -270,8 +292,10 @@ nonisolated enum MarkdownVaultWriter {
         var cleaned = String(
             raw.unicodeScalars.map { scalar -> Character in
                 let char = Character(scalar)
+
                 return illegal.contains(char) ? "-" : char
             })
+
         cleaned =
             cleaned
             .replacingOccurrences(of: "\\s+", with: "-", options: .regularExpression)
@@ -286,7 +310,9 @@ nonisolated enum MarkdownVaultWriter {
         let needsQuote =
             raw.contains(":") || raw.contains("#") || raw.contains("\"") || raw.hasPrefix("-") || raw.contains("\n")
         if !needsQuote { return raw }
+
         let escaped = raw.replacingOccurrences(of: "\"", with: "\\\"").replacingOccurrences(of: "\n", with: " ")
+
         return "\"\(escaped)\""
     }
 

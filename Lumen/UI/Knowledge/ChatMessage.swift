@@ -18,9 +18,9 @@ nonisolated enum SourceMatch: Equatable, Hashable, Sendable {
         let keyword = min(Double(ftsHits) * 0.25, 0.5)
         let breadth: Double = resultCount >= 3 ? 0.2 : (resultCount >= 1 ? 0.1 : 0)
         let confidence = semantic + keyword + breadth
-
         if confidence >= 0.85 { return .high }
         if confidence >= 0.35 { return .medium }
+
         return .low
     }
 }

@@ -41,6 +41,7 @@ final class SearchHistoryStore: ObservableObject {
 
     func loadIfNeeded() {
         guard !didLoad else { return }
+
         didLoad = true
         let storeURL = self.storeURL
         Task.detached(priority: .userInitiated) {
@@ -67,6 +68,7 @@ final class SearchHistoryStore: ObservableObject {
 
     nonisolated private static func loadFromDisk(storeURL: URL) -> [SearchQueryEntry] {
         guard FileManager.default.fileExists(atPath: storeURL.path) else { return [] }
+
         do {
             let data = try Data(contentsOf: storeURL)
             let decoded = try JSONDecoder().decode([SearchQueryEntry].self, from: data)
@@ -74,6 +76,7 @@ final class SearchHistoryStore: ObservableObject {
             var seen = Set<String>()
             var deduped: [SearchQueryEntry] = []
             deduped.reserveCapacity(decoded.count)
+
             for entry in decoded where seen.insert(entry.id).inserted {
                 deduped.append(entry)
             }
@@ -89,6 +92,7 @@ final class SearchHistoryStore: ObservableObject {
 
     func record(query: String, isIncognito: Bool) {
         guard !isIncognito else { return }
+
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.count >= 2, trimmed.count <= Self.maxQueryLength else { return }
         guard !looksSensitive(trimmed) else { return }
@@ -99,6 +103,7 @@ final class SearchHistoryStore: ObservableObject {
         if let existing = indexById[normalized] {
             entries.remove(at: existing)
         }
+
         entries.insert(SearchQueryEntry(query: trimmed), at: 0)
 
         if entries.count > Self.maxEntries {
@@ -114,6 +119,7 @@ final class SearchHistoryStore: ObservableObject {
         if normalizedPrefix.isEmpty {
             return Array(entries.prefix(limit))
         }
+
         var prefixMatches: [SearchQueryEntry] = []
         var substringMatches: [SearchQueryEntry] = []
         prefixMatches.reserveCapacity(limit)
@@ -125,6 +131,7 @@ final class SearchHistoryStore: ObservableObject {
 
             if id.hasPrefix(normalizedPrefix) {
                 prefixMatches.append(entry)
+
                 if prefixMatches.count >= limit { break }
             } else if substringMatches.count < limit, id.contains(normalizedPrefix) {
                 substringMatches.append(entry)
@@ -150,6 +157,7 @@ final class SearchHistoryStore: ObservableObject {
 
     private func rebuildIndex() {
         indexById.removeAll(keepingCapacity: true)
+
         for (i, e) in entries.enumerated() { indexById[e.id] = i }
     }
 
@@ -161,7 +169,8 @@ final class SearchHistoryStore: ObservableObject {
         }
 
         if s.count >= 32,
-            s.range(of: #"^[a-fA-F0-9]+$"#, options: .regularExpression) != nil {
+            s.range(of: #"^[a-fA-F0-9]+$"#, options: .regularExpression) != nil
+        {
             return true
         }
 
@@ -169,7 +178,8 @@ final class SearchHistoryStore: ObservableObject {
             s.range(of: #"^[A-Za-z0-9+/=_\-]+$"#, options: .regularExpression) != nil,
             s.range(of: #"[A-Z]"#, options: .regularExpression) != nil,
             s.range(of: #"[a-z]"#, options: .regularExpression) != nil,
-            s.range(of: #"\d"#, options: .regularExpression) != nil {
+            s.range(of: #"\d"#, options: .regularExpression) != nil
+        {
             return true
         }
 
@@ -186,7 +196,6 @@ final class SearchHistoryStore: ObservableObject {
     private func performSave() {
         do {
             var data = try JSONEncoder().encode(entries)
-
             if data.count > Self.maxFileBytes {
                 let half = max(10, entries.count / 2)
                 entries = Array(entries.prefix(half))
@@ -205,7 +214,9 @@ final class SearchHistoryStore: ObservableObject {
     private func migrateLegacyIfNeeded() {
         let defaults = UserDefaults.standard
         guard let data = defaults.data(forKey: Self.legacyKey) else { return }
+
         defer { defaults.removeObject(forKey: Self.legacyKey) }
+
         guard let decoded = try? JSONDecoder().decode([SearchQueryEntry].self, from: data) else {
             return
         }
@@ -225,6 +236,7 @@ final class SearchHistoryStore: ObservableObject {
 
     private static func resolveStoreURL() -> URL {
         let fm = FileManager.default
+
         let base =
             (try? fm.url(
                 for: .applicationSupportDirectory,

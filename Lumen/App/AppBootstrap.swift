@@ -13,6 +13,7 @@ enum BootstrapPhase: Equatable, Sendable {
 
     var failureMessage: String? {
         if case .failed(let m) = self { return m }
+
         return nil
     }
 }
@@ -27,6 +28,7 @@ final class AppBootstrap: ObservableObject {
 
     func start() {
         guard knowledgeStorage == .pending || knowledgeStorage.failureMessage != nil else { return }
+
         knowledgeStorage = .initializing
 
         Task { [weak self] in

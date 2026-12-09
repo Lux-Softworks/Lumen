@@ -18,8 +18,10 @@ struct RelevanceGateTests {
             (page: page("A", content: "swift concurrency actors isolation"), score: 0.6),
             (page: page("B", content: "swift concurrency tasks"), score: 0.55)
         ]
+
         let kept = KnowledgeAIViewModel.relevanceGated(
             ranked, query: "swift concurrency actors", floor: 0.30)
+
         #expect(kept.count == 2)
     }
 
@@ -28,8 +30,10 @@ struct RelevanceGateTests {
             (page: page("A", content: "quantum computing qubits"), score: 0.6),
             (page: page("B", content: "completely unrelated gardening"), score: 0.55)
         ]
+
         let kept = KnowledgeAIViewModel.relevanceGated(
             ranked, query: "quantum computing", floor: 0.30)
+
         #expect(kept.count == 2)
     }
 
@@ -39,8 +43,10 @@ struct RelevanceGateTests {
             (page: page("B", content: "anything"), score: 0.26),
             (page: page("C", content: "anything"), score: 0.10)
         ]
+
         let kept = KnowledgeAIViewModel.relevanceGated(
             ranked, query: "some question", floor: 0.30)
+
         #expect(kept.count == 2)
     }
 
@@ -48,8 +54,10 @@ struct RelevanceGateTests {
         let ranked = [
             (page: page("A", content: "anything"), score: 0.12)
         ]
+
         let kept = KnowledgeAIViewModel.relevanceGated(
             ranked, query: "some question", floor: 0.30)
+
         #expect(kept.isEmpty)
     }
 
@@ -58,8 +66,10 @@ struct RelevanceGateTests {
             (page: page("A", content: "espresso grinder brewing ratio water"), score: 0.6),
             (page: page("B", content: "espresso only"), score: 0.58)
         ]
+
         let kept = KnowledgeAIViewModel.relevanceGated(
             ranked, query: "espresso grinder brewing ratio", floor: 0.30)
+
         #expect(kept.first?.title == "A")
         #expect(kept.count == 2)
     }

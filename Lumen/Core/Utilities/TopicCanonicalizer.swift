@@ -196,7 +196,6 @@ enum TopicCanonicalizer {
             .filter { CharacterSet.alphanumerics.contains($0) }
             .map(String.init)
             .joined()
-
         if let hit = aliases[key] {
             return hit
         }
@@ -212,6 +211,7 @@ enum TopicCanonicalizer {
         let cleaned = s.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleaned.isEmpty else { return "" }
         if cleaned.count <= 4, cleaned == cleaned.uppercased() { return cleaned }
+
         return cleaned.prefix(1).uppercased() + cleaned.dropFirst().lowercased()
     }
 }

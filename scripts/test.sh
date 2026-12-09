@@ -28,8 +28,14 @@ case "$suite" in
   unit) target_filter=(-only-testing:LumenTests) ;;
   ui) target_filter=(-only-testing:LumenUITests) ;;
   all) target_filter=() ;;
-  -h|--help) usage; exit 0 ;;
-  *) usage; exit 2 ;;
+  -h | --help)
+    usage
+    exit 0
+    ;;
+  *)
+    usage
+    exit 2
+    ;;
 esac
 
 if [[ " $* " == *" -only-testing:"* ]]; then

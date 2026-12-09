@@ -39,6 +39,7 @@ struct DockMotionTests {
         let batched = DockMotion.keyframes(sequence: sequence, geometry: Self.phoneGeometry, from: 0)
 
         #expect(!batched.isEmpty)
+
         for keyframes in batched.values {
             #expect(keyframes.offsets.last == 0)
         }
@@ -96,6 +97,7 @@ struct DockMotionTests {
             geometry: Self.phoneGeometry,
             reduceMotion: false
         )
+
         let keyframes = try #require(Self.keyframes(.sheetY, sequence))
         let jumpKeyTime = 0.30 / sequence.duration
         let jumpIndices = keyframes.keyTimes.indices.filter { abs(keyframes.keyTimes[$0] - jumpKeyTime) < 1e-12 }

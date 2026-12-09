@@ -7,6 +7,7 @@ struct DockKeyboardMemoryTests {
         let suiteName = "DockKeyboardMemoryTests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defaults.removePersistentDomain(forName: suiteName)
+
         return defaults
     }
 

@@ -42,7 +42,6 @@ nonisolated enum DisconnectList {
                     guard let properties = entityValue as? [String: Any] else { continue }
 
                     let domains = properties.values.compactMap { $0 as? [String] }.flatMap { $0 }
-
                     guard !domains.isEmpty else { continue }
 
                     entries.append(

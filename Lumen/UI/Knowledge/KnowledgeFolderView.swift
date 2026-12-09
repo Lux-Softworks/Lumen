@@ -20,21 +20,28 @@ struct FrontFolderShape: Shape {
         path.addLine(to: CGPoint(x: 0, y: tabCornerRadius))
         path.addQuadCurve(to: CGPoint(x: tabCornerRadius, y: 0), control: CGPoint(x: 0, y: 0))
         path.addLine(to: CGPoint(x: tabWidth - tabCornerRadius - tabFilletRadius, y: 0))
+
         path.addQuadCurve(
             to: CGPoint(x: tabWidth - tabFilletRadius, y: tabCornerRadius),
             control: CGPoint(x: tabWidth - tabFilletRadius, y: 0))
+
         path.addLine(to: CGPoint(x: tabWidth - tabFilletRadius, y: tabHeight - tabFilletRadius))
+
         path.addQuadCurve(
             to: CGPoint(x: tabWidth, y: tabHeight), control: CGPoint(x: tabWidth - tabFilletRadius, y: tabHeight)
         )
+
         path.addLine(to: CGPoint(x: width - baseCornerRadius, y: tabHeight))
+
         path.addQuadCurve(
             to: CGPoint(x: width, y: tabHeight + baseCornerRadius), control: CGPoint(x: width, y: tabHeight))
+
         path.addLine(to: CGPoint(x: width, y: height - baseCornerRadius))
         path.addQuadCurve(to: CGPoint(x: width - baseCornerRadius, y: height), control: CGPoint(x: width, y: height))
         path.addLine(to: CGPoint(x: baseCornerRadius, y: height))
         path.addQuadCurve(to: CGPoint(x: 0, y: height - baseCornerRadius), control: CGPoint(x: 0, y: height))
         path.closeSubpath()
+
         return path
     }
 }
@@ -56,13 +63,17 @@ struct BackFolderShape: Shape {
 
         path.move(to: CGPoint(x: baseCornerRadius, y: tabHeight))
         path.addLine(to: CGPoint(x: width - tabWidth, y: tabHeight))
+
         path.addQuadCurve(
             to: CGPoint(x: width - tabWidth + tabFilletRadius, y: tabHeight - tabFilletRadius),
             control: CGPoint(x: width - tabWidth + tabFilletRadius, y: tabHeight))
+
         path.addLine(to: CGPoint(x: width - tabWidth + tabFilletRadius, y: tabCornerRadius))
+
         path.addQuadCurve(
             to: CGPoint(x: width - tabWidth + tabFilletRadius + tabCornerRadius, y: 0),
             control: CGPoint(x: width - tabWidth + tabFilletRadius, y: 0))
+
         path.addLine(to: CGPoint(x: width - tabCornerRadius, y: 0))
         path.addQuadCurve(to: CGPoint(x: width, y: tabCornerRadius), control: CGPoint(x: width, y: 0))
         path.addLine(to: CGPoint(x: width, y: height - baseCornerRadius))
@@ -72,6 +83,7 @@ struct BackFolderShape: Shape {
         path.addLine(to: CGPoint(x: 0, y: tabHeight + baseCornerRadius))
         path.addQuadCurve(to: CGPoint(x: baseCornerRadius, y: tabHeight), control: CGPoint(x: 0, y: tabHeight))
         path.closeSubpath()
+
         return path
     }
 }
@@ -91,9 +103,11 @@ struct FolderItemButton: View {
         if let colorStr = topic.color, let uiColor = UIColor.fromAnyString(colorStr) {
             return Color(uiColor)
         }
+
         if let uiColor = UIColor.fromAnyString(TopicColorPalette.hex(for: topic.name)) {
             return Color(uiColor)
         }
+
         return palette.accent
     }
 
@@ -111,7 +125,6 @@ struct FolderItemButton: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-
             ZStack {
                 BackFolderShape(
                     tabWidth: backTabWidth, tabHeight: tabHeight, cornerRadius: cornerRadius,
@@ -177,7 +190,6 @@ struct FolderItemButton: View {
                 )
             }
             .frame(height: 60)
-
         }
         .frame(maxWidth: .infinity)
     }
@@ -194,6 +206,7 @@ struct WebsitePageButton: View {
     private static let relativeFormatter: RelativeDateTimeFormatter = {
         let formatter = RelativeDateTimeFormatter()
         formatter.unitsStyle = .abbreviated
+
         return formatter
     }()
 
@@ -252,6 +265,7 @@ struct WebsitePageButton: View {
 
     private var monogram: some View {
         let letter = String(website.displayName.first ?? Character("?")).uppercased()
+
         return Text(letter)
             .font(.system(size: monogramLabelSize, weight: .bold))
             .foregroundStyle(palette.accent)
@@ -263,6 +277,7 @@ struct WebsitePageButton: View {
     private var statsLine: String {
         let pages = "\(website.pageCount) page\(website.pageCount == 1 ? "" : "s")"
         let when = Self.relativeFormatter.localizedString(for: website.lastVisit, relativeTo: Date())
+
         return "\(pages) · \(when)"
     }
 }
@@ -383,6 +398,7 @@ struct KnowledgeFolderView: View {
     private func offsetFor(index: Int, width: CGFloat) -> CGFloat {
         if index == levelIndex { return 0 }
         if index < levelIndex { return -width * 0.25 }
+
         return width
     }
 
@@ -468,6 +484,7 @@ struct KnowledgeFolderView: View {
                                             Label("Export", systemImage: "square.and.arrow.up")
                                         }
                                     }
+
                                     Button(role: .destructive) {
                                         topicToDelete = topic
                                     } label: {
@@ -533,6 +550,7 @@ struct KnowledgeFolderView: View {
                             } label: {
                                 Label("Export", systemImage: "square.and.arrow.up")
                             }
+
                             let destinations = KnowledgeMenuViewModel.moveDestinations(
                                 for: website, among: viewModel.topics)
                             if !destinations.isEmpty {
@@ -546,6 +564,7 @@ struct KnowledgeFolderView: View {
                                     Label("Move to…", systemImage: "folder")
                                 }
                             }
+
                             Button(role: .destructive) {
                                 websiteToDelete = website
                             } label: {
@@ -756,12 +775,15 @@ private struct PageDetailView: View {
     private var pageMetaLine: String? {
         var parts: [String] = []
         parts.append(page.domain)
+
         if let time = page.readingTime, time > 0 {
             parts.append("\(ReadingDuration.label(seconds: time)) reading")
         }
+
         if let depth = page.scrollDepth, depth > 0 {
             parts.append("\(Int(depth * 100))% read")
         }
+
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }

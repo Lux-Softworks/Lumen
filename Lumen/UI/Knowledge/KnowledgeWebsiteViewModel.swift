@@ -19,6 +19,7 @@ struct ReadingSession: Identifiable, Sendable {
         let seconds = totalReadingTime
         let timeStr = seconds > 0 ? " · \(ReadingDuration.label(seconds: seconds))" : ""
         let pageStr = count == 1 ? "1 page" : "\(count) pages"
+
         return "\(dateLabel) · \(pageStr)\(timeStr)"
     }
 
@@ -26,8 +27,10 @@ struct ReadingSession: Identifiable, Sendable {
         let calendar = Calendar.current
         if calendar.isDateInToday(date) { return "Today" }
         if calendar.isDateInYesterday(date) { return "Yesterday" }
+
         let weekAgo = calendar.date(byAdding: .day, value: -7, to: Date()) ?? Date()
         if date > weekAgo { return DateFormatters.weekday.string(from: date) }
+
         return DateFormatters.monthDay.string(from: date)
     }
 }
@@ -72,9 +75,11 @@ final class KnowledgeWebsiteViewModel {
                             date: last.timestamp,
                             pages: currentGroup
                         ))
+
                     currentGroup = []
                 }
             }
+
             currentGroup.append(page)
         }
 
@@ -102,8 +107,10 @@ final class KnowledgeWebsiteViewModel {
         if let existingSummary = website.summary,
             !existingSummary.isEmpty,
             website.synthesisUpdatedAt != nil,
-            website.pageCountAtSynthesis >= website.pageCount {
+            website.pageCountAtSynthesis >= website.pageCount
+        {
             synthesisState = .ready(existingSummary)
+
             return
         }
 
@@ -111,15 +118,16 @@ final class KnowledgeWebsiteViewModel {
         let summaries = pages.compactMap(\.summary).filter { !$0.isEmpty }
         guard !summaries.isEmpty else {
             synthesisState = .failed
+
             return
         }
 
         synthesisState = .generating
 
         let result = await KnowledgeClassifier.synthesizeWebsiteReading(summaries: summaries)
-
         if result.isEmpty {
             synthesisState = .failed
+
             return
         }
 
@@ -129,6 +137,7 @@ final class KnowledgeWebsiteViewModel {
                 summary: result,
                 pageCount: website.pageCount
             )
+
             website.summary = result
             website.pageCountAtSynthesis = website.pageCount
             website.synthesisUpdatedAt = Date()

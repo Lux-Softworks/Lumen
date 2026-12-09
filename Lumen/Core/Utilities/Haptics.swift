@@ -32,11 +32,13 @@ enum Haptics {
             if let last = lastFiredAt[event], now - last < throttleWindow {
                 return
             }
+
             lastFiredAt[event] = now
         }
 
         if let custom = fireImpl {
             custom(event)
+
             return
         }
 

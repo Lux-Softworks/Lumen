@@ -29,9 +29,9 @@ struct RootSlashMigrationTests {
             "CREATE TABLE pages (id INTEGER PRIMARY KEY, normalized_url TEXT NOT NULL UNIQUE)",
             "CREATE TABLE annotations (id INTEGER PRIMARY KEY, normalized_url TEXT NOT NULL)"
         ]
+
         let inserts = urls.map { "INSERT INTO pages (normalized_url) VALUES ('\($0)')" }
         let statements = setup + inserts + KnowledgeStorage.rootSlashMigrations
-
         for statement in statements {
             #expect(sqlite3_exec(db, statement, nil, nil, nil) == SQLITE_OK)
         }
@@ -41,6 +41,7 @@ struct RootSlashMigrationTests {
         sqlite3_prepare_v2(db, "SELECT normalized_url FROM pages ORDER BY normalized_url", -1, &query, nil)
 
         var rows: [String] = []
+
         while sqlite3_step(query) == SQLITE_ROW {
             rows.append(String(cString: sqlite3_column_text(query, 0)))
         }

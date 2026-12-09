@@ -30,7 +30,8 @@ struct DockFieldLimitTests {
     }
 
     private static func encroachment(of state: DockState, content: DockTrailingContent) -> Double {
-        DockAppearance.make(frame: frame(for: state, content: content), geometry: phoneGeometry)[.searchTextEncroachment]
+        DockAppearance.make(frame: frame(for: state, content: content), geometry: phoneGeometry)[
+            .searchTextEncroachment]
     }
 
     @Test func incognitoToggleIsOneAndThreeQuarterGlassesWideWhenRegular() {

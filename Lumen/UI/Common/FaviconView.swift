@@ -15,6 +15,7 @@ struct FaviconView: View {
         self.size = size
         self.cornerRadius = cornerRadius
         self.isIncognito = isIncognito
+
         if let url, let cached = FaviconService.cachedFavicon(for: url) {
             self._image = State(initialValue: cached)
         }
@@ -40,16 +41,22 @@ struct FaviconView: View {
     private func load() async {
         guard let url else {
             setImage(nil)
+
             return
         }
+
         if let cached = FaviconService.cachedFavicon(for: url) {
             setImage(cached)
+
             return
         }
+
         if isIncognito {
             setImage(nil)
+
             return
         }
+
         let result = await FaviconService.fetchFavicon(for: url)
         setImage(result)
     }
@@ -100,11 +107,13 @@ struct TabHeaderLabel: View {
 enum ContrastForeground {
     static func color(for ui: UIColor?) -> Color {
         guard let ui else { return Color.primary }
+
         return isLight(ui) ? darkColor : Color.white
     }
 
     static func uiColor(for ui: UIColor?) -> UIColor {
         guard let ui else { return .label }
+
         return isLight(ui) ? darkUIColor : .white
     }
 
@@ -114,12 +123,15 @@ enum ContrastForeground {
     static func isLight(_ ui: UIColor) -> Bool {
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         guard ui.getRed(&r, green: &g, blue: &b, alpha: &a) else { return false }
+
         let luminance = 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
+
         return luminance > 0.55
     }
 
     static func channel(_ v: CGFloat) -> CGFloat {
         let s = max(0, min(1, v))
+
         return s <= 0.03928 ? s / 12.92 : pow((s + 0.055) / 1.055, 2.4)
     }
 }

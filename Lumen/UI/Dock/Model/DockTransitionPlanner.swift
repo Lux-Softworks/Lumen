@@ -36,12 +36,15 @@ nonisolated enum DockTransitionPlanner {
 
     private static func laidOutPlan(for context: DockTransitionContext) -> DockTransitionPlan {
         let builder: DockTransitionBuilder = context.newState == .submittingSearch ? .submit : .transition
+
         guard let runningFinalState = context.runningFinalState else {
             if context.newState == context.currentState { return .absorb }
+
             return builder == .submit ? .submit : .transition
         }
         if context.newState == runningFinalState { return .absorb }
         if context.runningIsSubmit { return .deferUntilSubmitEnds }
+
         return .retarget(builder)
     }
 }

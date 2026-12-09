@@ -61,6 +61,7 @@ final class DockAnimator {
 
     var isRunning: Bool {
         guard let sequence else { return false }
+
         return elapsed < sequence.duration
     }
 
@@ -124,6 +125,7 @@ final class DockAnimator {
 
     func settle(_ properties: [DockProperty], to frame: DockFrame) {
         guard let geometry else { return }
+
         let appearance = DockAppearance.make(frame: frame, geometry: geometry)
 
         CATransaction.begin()

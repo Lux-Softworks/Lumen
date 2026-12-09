@@ -50,6 +50,7 @@ final class Tab: Identifiable, ObservableObject {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] url in
                 guard let self, !self.isIncognito, let url else { return }
+
                 FaviconService.prefetchFavicon(for: url)
             }
     }

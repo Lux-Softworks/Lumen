@@ -14,6 +14,7 @@ struct DockSettingsBody: View {
 
     private var settingsPage: some View {
         let inputs = model.settingsInputs
+
         return SettingsPage(
             type: model.settingsState == .browserSettings ? .browser : .site,
             currentURL: model.currentURL,

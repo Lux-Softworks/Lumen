@@ -26,11 +26,11 @@ nonisolated struct DockFrame: Equatable, Sendable {
 
     func offsetting(_ deltas: [DockChannel: Double]) -> DockFrame {
         var frame = self
-        
+
         for (channel, delta) in deltas {
             frame[channel] += delta
         }
-        
+
         return frame
     }
 

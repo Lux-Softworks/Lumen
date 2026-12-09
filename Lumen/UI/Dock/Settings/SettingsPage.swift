@@ -122,12 +122,14 @@ struct SettingsPage: View {
     private func offsetFor(index: Int, width: CGFloat) -> CGFloat {
         if index == levelIndex { return 0 }
         if index < levelIndex { return -width * 0.25 }
+
         return width
     }
 
     private func opacityFor(index: Int) -> Double {
         if index == levelIndex { return 1.0 }
         if abs(index - levelIndex) == 1 { return 0.0 }
+
         return 0.0
     }
 
@@ -264,6 +266,7 @@ struct SettingsPage: View {
                     showClearDataAlert = true
                 }
                 divider
+
                 settingsRow(
                     icon: "brain.head.profile",
                     title: "Delete All Knowledge",
@@ -383,6 +386,7 @@ struct SettingsPage: View {
             .onChange(of: sitePinned) { old, new in
                 let domain = currentURL?.host?.lowercased() ?? ""
                 guard sitePinnedReady, !domain.isEmpty, old != new else { return }
+
                 PinStore.shared.toggle(domain)
             }
 
@@ -743,7 +747,8 @@ struct SettingsPage: View {
 
             Button {
                 if #available(iOS 18.3, *),
-                    let url = URL(string: UIApplication.openDefaultApplicationsSettingsURLString) {
+                    let url = URL(string: UIApplication.openDefaultApplicationsSettingsURLString)
+                {
                     UIApplication.shared.open(url)
                 } else if let url = URL(string: UIApplication.openSettingsURLString) {
                     UIApplication.shared.open(url)
@@ -811,37 +816,49 @@ struct SettingsPage: View {
                         body:
                             "Nothing. Lumen has no analytics, no ads and no account. It sends nothing about you or your browsing to us."
                     )
+
                     divider
+
                     policySection(
                         title: "On Your Device",
                         body:
                             "Your history, bookmarks, settings and knowledge library are stored on this device. The language model that answers your questions runs on this device too. The knowledge database is excluded from device backups."
                     )
+
                     divider
+
                     policySection(
                         title: "Model Download",
                         body:
                             "The first time it is needed, Lumen downloads the Llama 3.2 1B language model from Hugging Face. This happens once; after that the model runs offline."
                     )
+
                     divider
+
                     policySection(
                         title: "Search Suggestions",
                         body:
                             "As you type in the address bar, Lumen asks your chosen search engine for suggestions, so it sees what you type. Turn off Search Suggestions in Settings to stop this. Incognito tabs never ask for suggestions."
                     )
+
                     divider
+
                     policySection(
                         title: "Site Icons",
                         body:
                             "Lumen fetches a site's icon from that site itself, not from a third party. Icons for pages you open in incognito tabs are not fetched."
                     )
+
                     divider
+
                     policySection(
                         title: "Tracker Blocking",
                         body:
                             "With Block Trackers on, Lumen blocks requests to trackers on the Disconnect list and blocks third-party cookies. You can turn it off for all sites or for one site. Page resources requested over HTTP are loaded over HTTPS."
                     )
+
                     divider
+
                     policySection(
                         title: "Contact",
                         body: "Questions? Reach us through the App Store listing or our website."

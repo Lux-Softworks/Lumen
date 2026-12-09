@@ -94,7 +94,9 @@ nonisolated struct PageContent: Identifiable, Codable, Equatable, Hashable, Send
 
     var displayTitle: String {
         if let title, !title.isEmpty { return title }
+
         let path = URL(string: url)?.path.trimmingCharacters(in: CharacterSet(charactersIn: "/")) ?? ""
+
         return path.isEmpty ? url : path
     }
 
@@ -194,6 +196,7 @@ extension String {
 enum VectorMath: Sendable {
     nonisolated static func cosineSimilarity(_ a: [Double], _ b: [Double]) -> Double {
         guard a.count == b.count, !a.isEmpty else { return 0 }
+
         var dotProduct: Double = 0
         vDSP_dotprD(a, 1, b, 1, &dotProduct, vDSP_Length(a.count))
 
@@ -204,8 +207,8 @@ enum VectorMath: Sendable {
         var sumSquaresB: Double = 0
         vDSP_svesqD(b, 1, &sumSquaresB, vDSP_Length(b.count))
         let magB = sqrt(sumSquaresB)
-
         guard magA > 0 && magB > 0 else { return 0 }
+
         return dotProduct / (magA * magB)
     }
 }
@@ -246,11 +249,13 @@ actor KnowledgeStorage {
         try execute("PRAGMA foreign_keys=ON")
 
         try execute("BEGIN TRANSACTION")
+
         do {
             try createTables()
             try execute("COMMIT")
         } catch {
             try? execute("ROLLBACK")
+
             throw error
         }
 
@@ -269,6 +274,7 @@ actor KnowledgeStorage {
         }
 
         var current: Int32 = 0
+
         if sqlite3_step(statement) == SQLITE_ROW {
             current = sqlite3_column_int(statement, 0)
         }
@@ -290,10 +296,12 @@ actor KnowledgeStorage {
         ]
         for path in paths {
             guard FileManager.default.fileExists(atPath: path) else { continue }
+
             var url = URL(fileURLWithPath: path)
             var values = URLResourceValues()
             values.isExcludedFromBackup = true
             try? url.setResourceValues(values)
+
             try? FileManager.default.setAttributes(
                 [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
                 ofItemAtPath: path
@@ -439,20 +447,25 @@ actor KnowledgeStorage {
         if try !columnExists(table: "websites", column: "synthesis_updated_at") {
             try execute("ALTER TABLE websites ADD COLUMN synthesis_updated_at INTEGER")
         }
+
         if try !columnExists(table: "websites", column: "page_count_at_synthesis") {
             try execute("ALTER TABLE websites ADD COLUMN page_count_at_synthesis INTEGER DEFAULT 0")
         }
+
         if try !columnExists(table: "pages", column: "visit_count") {
             try execute("ALTER TABLE pages ADD COLUMN visit_count INTEGER NOT NULL DEFAULT 1")
         }
+
         if try !columnExists(table: "pages", column: "content_hash") {
             try execute("ALTER TABLE pages ADD COLUMN content_hash TEXT")
             try execute("CREATE INDEX IF NOT EXISTS idx_pages_content_hash ON pages(content_hash)")
         }
+
         if try !columnExists(table: "pages", column: "topic_id") {
             try execute("ALTER TABLE pages ADD COLUMN topic_id TEXT")
             try execute("CREATE INDEX IF NOT EXISTS idx_pages_topic ON pages(topic_id)")
         }
+
         try execute(
             """
                 CREATE TABLE IF NOT EXISTS page_entities (
@@ -463,8 +476,10 @@ actor KnowledgeStorage {
                     FOREIGN KEY (page_id) REFERENCES pages(id) ON DELETE CASCADE
                 )
             """)
+
         try execute("CREATE INDEX IF NOT EXISTS idx_entities_name ON page_entities(entity)")
         try execute("CREATE INDEX IF NOT EXISTS idx_entities_kind ON page_entities(kind)")
+
         try execute(
             """
                 CREATE TABLE IF NOT EXISTS page_chunks (
@@ -476,7 +491,9 @@ actor KnowledgeStorage {
                     FOREIGN KEY (page_id) REFERENCES pages(id) ON DELETE CASCADE
                 )
             """)
+
         try execute("CREATE INDEX IF NOT EXISTS idx_chunks_page ON page_chunks(page_id)")
+
         try execute(
             """
                 CREATE TABLE IF NOT EXISTS annotations (
@@ -491,6 +508,7 @@ actor KnowledgeStorage {
                     FOREIGN KEY (page_id) REFERENCES pages(id) ON DELETE SET NULL
                 )
             """)
+
         try execute("CREATE INDEX IF NOT EXISTS idx_annotations_url ON annotations(normalized_url)")
         try execute("CREATE INDEX IF NOT EXISTS idx_annotations_page ON annotations(page_id)")
         try execute("CREATE INDEX IF NOT EXISTS idx_annotations_created ON annotations(created_at DESC)")
@@ -519,25 +537,30 @@ actor KnowledgeStorage {
         try execute("DROP TRIGGER IF EXISTS pages_ad")
         try execute("DROP TRIGGER IF EXISTS pages_au")
         try execute("DROP TABLE IF EXISTS pages_fts")
+
         try execute(
             """
                 CREATE VIRTUAL TABLE pages_fts USING fts5(
                     title, body, domain, content=pages, content_rowid=rowid
                 )
             """)
+
         try execute("INSERT INTO pages_fts(pages_fts) VALUES ('rebuild')")
+
         try execute(
             """
                 CREATE TRIGGER pages_ai AFTER INSERT ON pages BEGIN
                     INSERT INTO pages_fts(rowid, title, body, domain) VALUES (new.rowid, new.title, new.content, new.domain);
                 END
             """)
+
         try execute(
             """
                 CREATE TRIGGER pages_ad AFTER DELETE ON pages BEGIN
                     INSERT INTO pages_fts(pages_fts, rowid, title, body, domain) VALUES ('delete', old.rowid, old.title, old.content, old.domain);
                 END
             """)
+
         try execute(
             """
                 CREATE TRIGGER pages_au AFTER UPDATE ON pages BEGIN
@@ -551,6 +574,7 @@ actor KnowledgeStorage {
         guard table.range(of: #"^[A-Za-z_][A-Za-z0-9_]*$"#, options: .regularExpression) != nil else {
             throw StorageError.failedToPrepare("Invalid table identifier")
         }
+
         let sql = "PRAGMA table_info(\(table))"
 
         var statement: OpaquePointer?
@@ -566,6 +590,7 @@ actor KnowledgeStorage {
                 return true
             }
         }
+
         return false
     }
 
@@ -605,7 +630,9 @@ actor KnowledgeStorage {
                     sqlite3_bind_text(stmt, 2, dupID, -1, SQLITE_TRANSIENT)
                 }
             )
+
             try updateWebsiteStats(websiteID: websiteID)
+
             return SaveResult(pageID: dupID, isNew: false)
         }
 
@@ -636,12 +663,14 @@ actor KnowledgeStorage {
             bind: { sqlite3_bind_text($0, 1, normalizedURL, -1, self.SQLITE_TRANSIENT) },
             row: { String(cString: sqlite3_column_text($0, 0)) }
         )
+
         return id != nil
     }
 
     nonisolated static func contentHash(for content: String) -> String {
         let snippet = String(content.prefix(4000))
         let digest = SHA256.hash(data: Data(snippet.utf8))
+
         return digest.map { String(format: "%02x", $0) }.joined()
     }
 
@@ -741,21 +770,25 @@ actor KnowledgeStorage {
                 sqlite3_bind_text(statement, 2, website.domain, -1, SQLITE_TRANSIENT)
                 sqlite3_bind_text(statement, 3, website.displayName, -1, SQLITE_TRANSIENT)
                 sqlite3_bind_text(statement, 4, website.summary, -1, SQLITE_TRANSIENT)
+
                 if let topicID = website.topicID {
                     sqlite3_bind_text(statement, 5, topicID, -1, SQLITE_TRANSIENT)
                 } else {
                     sqlite3_bind_null(statement, 5)
                 }
+
                 sqlite3_bind_int(statement, 6, Int32(website.pageCount))
                 sqlite3_bind_int(statement, 7, Int32(website.totalWords))
                 sqlite3_bind_int64(statement, 8, Int64(website.firstVisit.timeIntervalSince1970))
                 sqlite3_bind_int64(statement, 9, Int64(website.lastVisit.timeIntervalSince1970))
                 sqlite3_bind_int64(statement, 10, Int64(website.createdAt.timeIntervalSince1970))
+
                 if let synthesisDate = website.synthesisUpdatedAt {
                     sqlite3_bind_int64(statement, 11, Int64(synthesisDate.timeIntervalSince1970))
                 } else {
                     sqlite3_bind_null(statement, 11)
                 }
+
                 sqlite3_bind_int(statement, 12, Int32(website.pageCountAtSynthesis))
             })
 
@@ -783,19 +816,23 @@ actor KnowledgeStorage {
                 sqlite3_bind_text(statement, 1, website.domain, -1, SQLITE_TRANSIENT)
                 sqlite3_bind_text(statement, 2, website.displayName, -1, SQLITE_TRANSIENT)
                 sqlite3_bind_text(statement, 3, website.summary, -1, SQLITE_TRANSIENT)
+
                 if let topicID = website.topicID {
                     sqlite3_bind_text(statement, 4, topicID, -1, SQLITE_TRANSIENT)
                 } else {
                     sqlite3_bind_null(statement, 4)
                 }
+
                 sqlite3_bind_int(statement, 5, Int32(website.pageCount))
                 sqlite3_bind_int(statement, 6, Int32(website.totalWords))
                 sqlite3_bind_int64(statement, 7, Int64(website.lastVisit.timeIntervalSince1970))
+
                 if let synthesisDate = website.synthesisUpdatedAt {
                     sqlite3_bind_int64(statement, 8, Int64(synthesisDate.timeIntervalSince1970))
                 } else {
                     sqlite3_bind_null(statement, 8)
                 }
+
                 sqlite3_bind_int(statement, 9, Int32(website.pageCountAtSynthesis))
                 sqlite3_bind_text(statement, 10, website.id, -1, SQLITE_TRANSIENT)
             })
@@ -813,6 +850,7 @@ actor KnowledgeStorage {
             WHERE id = ?
             """
         let now = Int64(Date().timeIntervalSince1970)
+
         try execute(
             sql,
             bindValues: { [self] statement in
@@ -826,6 +864,7 @@ actor KnowledgeStorage {
     func updatePageSummary(pageID: String, summary: String) throws {
         try initialize()
         let sql = "UPDATE pages SET summary = ? WHERE id = ?"
+
         try execute(
             sql,
             bindValues: { [self] statement in
@@ -855,6 +894,7 @@ actor KnowledgeStorage {
 
     func fetchTopic(name: String) async throws -> Topic? {
         try initialize()
+
         return try queryOne(
             "SELECT * FROM topics WHERE LOWER(name) = LOWER(?) LIMIT 1",
             bind: { sqlite3_bind_text($0, 1, name, -1, self.SQLITE_TRANSIENT) },
@@ -864,6 +904,7 @@ actor KnowledgeStorage {
 
     func fetchWebsite(domain: String) async throws -> Website? {
         try initialize()
+
         return try queryOne(
             "SELECT * FROM websites WHERE domain = ?",
             bind: { sqlite3_bind_text($0, 1, domain, -1, self.SQLITE_TRANSIENT) },
@@ -904,6 +945,7 @@ actor KnowledgeStorage {
                 sqlite3_bind_text(stmt, 1, pageID, -1, SQLITE_TRANSIENT)
             }
         )
+
         let selected = Self.selectChunks(chunks: chunks, annotations: annotations, budget: budget)
         guard !selected.isEmpty else { return }
 
@@ -949,6 +991,7 @@ actor KnowledgeStorage {
         budget: Int
     ) -> [(index: Int, text: String)] {
         guard !chunks.isEmpty, budget > 0 else { return [] }
+
         if chunks.count <= budget {
             return chunks.enumerated().map { ($0.offset, $0.element) }
         }
@@ -958,20 +1001,26 @@ actor KnowledgeStorage {
                 var pairs: [(String, Double)] = []
                 let text = ann.text.lowercased()
                 if text.count >= 4 { pairs.append((text, 3.0)) }
+
                 let prefix = ann.prefix.lowercased()
                 if prefix.count >= 4 { pairs.append((prefix, 1.0)) }
+
                 let suffix = ann.suffix.lowercased()
                 if suffix.count >= 4 { pairs.append((suffix, 1.0)) }
+
                 return pairs
             }
 
             let scored: [(index: Int, score: Double)] = chunks.enumerated().map { idx, chunk in
                 let lower = chunk.lowercased()
                 var score = 0.0
+
                 for (needle, weight) in needles where lower.contains(needle) {
                     score += weight
                 }
+
                 if idx == 0 || idx == chunks.count - 1 { score += 0.5 }
+
                 return (idx, score)
             }
 
@@ -987,7 +1036,6 @@ actor KnowledgeStorage {
 
         var picked: Set<Int> = [0, chunks.count - 1]
         let interior = budget - picked.count
-
         if interior > 0 {
             let step = Double(chunks.count - 1) / Double(interior + 1)
 
@@ -1020,7 +1068,9 @@ actor KnowledgeStorage {
             let end = min(words.count, index + targetWords)
             let slice = words[index..<end]
             chunks.append(slice.joined(separator: " "))
+
             if end == words.count { break }
+
             index += stride
         }
 
@@ -1041,6 +1091,7 @@ actor KnowledgeStorage {
         )
 
         let sql = "INSERT OR IGNORE INTO page_entities (page_id, entity, kind) VALUES (?, ?, ?)"
+
         for (entity, kind) in entities {
             try execute(
                 sql,
@@ -1065,6 +1116,7 @@ actor KnowledgeStorage {
 
         tagger.enumerateTags(in: range, unit: .word, scheme: .nameType, options: options) { tag, tokenRange in
             guard let tag = tag else { return true }
+
             let kind: String
             switch tag {
             case .personalName: kind = "person"
@@ -1075,9 +1127,11 @@ actor KnowledgeStorage {
 
             let name = String(snippet[tokenRange]).trimmingCharacters(in: .whitespacesAndNewlines)
             guard name.count >= 2, name.count <= 64 else { return true }
+
             let key = name.lowercased()
             let existing = counts[key]
             counts[key] = (existing?.kind ?? kind, (existing?.count ?? 0) + 1)
+
             return true
         }
 
@@ -1108,6 +1162,7 @@ actor KnowledgeStorage {
         pages: [PageContent]
     ) async throws -> [(page: PageContent, score: Double)] {
         try initialize()
+
         guard !pages.isEmpty else { return [] }
 
         guard let queryVector = await EmbeddingService.shared.generateEmbedding(for: query) else {
@@ -1119,10 +1174,12 @@ actor KnowledgeStorage {
         let pageScores = try scorePages(queryVector: queryVector, pageIDFilter: ids)
 
         var bestByPage: [String: Double] = [:]
+
         for (pageID, score) in chunkScores {
             let boosted = score + 0.02
             if boosted > (bestByPage[pageID] ?? -1) { bestByPage[pageID] = boosted }
         }
+
         for (pageID, score) in pageScores where score > (bestByPage[pageID] ?? -1) {
             bestByPage[pageID] = score
         }
@@ -1140,6 +1197,7 @@ actor KnowledgeStorage {
         maxCharsPerChunk: Int = 800
     ) async throws -> [String: [String]] {
         try initialize()
+
         guard !pageIDs.isEmpty, perPage > 0 else { return [:] }
         guard let queryVector = await EmbeddingService.shared.generateEmbedding(for: query) else { return [:] }
 
@@ -1157,26 +1215,34 @@ actor KnowledgeStorage {
         }
 
         var scoredByPage: [String: [(text: String, score: Double)]] = [:]
+
         while sqlite3_step(statement) == SQLITE_ROW {
             let pid = String(cString: sqlite3_column_text(statement, 0))
+
             guard let textPtr = sqlite3_column_text(statement, 1) else { continue }
+
             let text = String(cString: textPtr)
+
             guard let raw = sqlite3_column_blob(statement, 2) else { continue }
+
             let size = Int(sqlite3_column_bytes(statement, 2))
             let count = size / MemoryLayout<Double>.size
             guard count > 0 else { continue }
+
             let vector = Array(UnsafeBufferPointer(start: raw.assumingMemoryBound(to: Double.self), count: count))
             let score = VectorMath.cosineSimilarity(queryVector, vector)
             scoredByPage[pid, default: []].append((text: text, score: score))
         }
 
         var result: [String: [String]] = [:]
+
         for (pid, chunks) in scoredByPage {
             let top = chunks.sorted { $0.score > $1.score }.prefix(perPage)
             result[pid] = top.map {
                 String($0.text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maxCharsPerChunk))
             }
         }
+
         return result
     }
 
@@ -1193,13 +1259,13 @@ actor KnowledgeStorage {
         let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
         if let queryVector = trimmedQuery.isEmpty
             ? nil
-            : await EmbeddingService.shared.generateEmbedding(for: trimmedQuery) {
+            : await EmbeddingService.shared.generateEmbedding(for: trimmedQuery)
+        {
             let ranked = try await rankPagesByVector(
                 queryVector,
                 limit: limit,
                 pageIDFilter: Set(pageIDs)
             )
-
             if !ranked.isEmpty { return ranked }
         }
 
@@ -1232,6 +1298,7 @@ actor KnowledgeStorage {
         sqlite3_bind_double(statement, 2, range.end.timeIntervalSince1970)
 
         var ids: [String] = []
+
         while sqlite3_step(statement) == SQLITE_ROW {
             ids.append(String(cString: sqlite3_column_text(statement, 0)))
         }
@@ -1271,6 +1338,7 @@ actor KnowledgeStorage {
             if let page = try await fetchPage(pageID: pageID) {
                 results.append((page: page, score: score))
             }
+
             if results.count >= limit { break }
         }
 
@@ -1313,6 +1381,7 @@ actor KnowledgeStorage {
 
         if usePushdown, let filter = pageIDFilter {
             var idx: Int32 = 1
+
             for id in filter {
                 sqlite3_bind_text(statement, idx, (id as NSString).utf8String, -1, SQLITE_TRANSIENT)
                 idx += 1
@@ -1326,13 +1395,13 @@ actor KnowledgeStorage {
             if !usePushdown, let filter = pageIDFilter, !filter.contains(pageID) { continue }
 
             guard let rawPtr = sqlite3_column_blob(statement, 1) else { continue }
+
             let blobSize = Int(sqlite3_column_bytes(statement, 1))
             let count = blobSize / MemoryLayout<Double>.size
             guard count > 0 else { continue }
 
             let vector = Array(UnsafeBufferPointer(start: rawPtr.assumingMemoryBound(to: Double.self), count: count))
             let score = VectorMath.cosineSimilarity(queryVector, vector)
-
             if score > (bestPerPage[pageID] ?? -1) {
                 bestPerPage[pageID] = score
             }
@@ -1375,6 +1444,7 @@ actor KnowledgeStorage {
 
         if usePushdown, let filter = pageIDFilter {
             var idx: Int32 = 1
+
             for id in filter {
                 sqlite3_bind_text(statement, idx, (id as NSString).utf8String, -1, SQLITE_TRANSIENT)
                 idx += 1
@@ -1388,6 +1458,7 @@ actor KnowledgeStorage {
             if !usePushdown, let filter = pageIDFilter, !filter.contains(pageID) { continue }
 
             guard let rawPtr = sqlite3_column_blob(statement, 1) else { continue }
+
             let blobSize = Int(sqlite3_column_bytes(statement, 1))
             let count = blobSize / MemoryLayout<Double>.size
             guard count > 0 else { continue }
@@ -1404,18 +1475,21 @@ actor KnowledgeStorage {
         try initialize()
 
         let sql = "SELECT * FROM websites ORDER BY last_visit DESC"
+
         return try await queryWebsites(sql: sql)
     }
 
     func fetchAllTopics() async throws -> [Topic] {
         try initialize()
         let sql = "SELECT * FROM topics ORDER BY name ASC"
+
         return try await queryTopics(sql: sql)
     }
 
     func fetchWebsites(for topicID: String) async throws -> [Website] {
         try initialize()
         let sql = "SELECT * FROM websites WHERE topic_id = ? ORDER BY last_visit DESC"
+
         return try await queryWebsites(sql: sql) { [self] statement in
             sqlite3_bind_text(statement, 1, (topicID as NSString).utf8String, -1, self.SQLITE_TRANSIENT)
         }
@@ -1424,6 +1498,7 @@ actor KnowledgeStorage {
     func fetchUncategorizedWebsites() async throws -> [Website] {
         try initialize()
         let sql = "SELECT * FROM websites WHERE topic_id IS NULL ORDER BY last_visit DESC"
+
         return try await queryWebsites(sql: sql)
     }
 
@@ -1440,6 +1515,7 @@ actor KnowledgeStorage {
         }
 
         guard sqlite3_step(statement) == SQLITE_ROW else { return 0 }
+
         return Int(sqlite3_column_int(statement, 0))
     }
 
@@ -1456,6 +1532,7 @@ actor KnowledgeStorage {
     func fetchAllPages() async throws -> [PageContent] {
         try initialize()
         let sql = "SELECT * FROM pages ORDER BY timestamp DESC"
+
         return try await queryPages(sql: sql)
     }
 
@@ -1484,6 +1561,7 @@ actor KnowledgeStorage {
 
     func fetchPageEmbeddings(pageIDs: [String]) async throws -> [(pageID: String, vector: [Double])] {
         try initialize()
+
         guard !pageIDs.isEmpty else { return [] }
 
         let placeholders = Array(repeating: "?", count: pageIDs.count).joined(separator: ",")
@@ -1506,6 +1584,7 @@ actor KnowledgeStorage {
             let blob = sqlite3_column_blob(statement, 1)
             let size = Int(sqlite3_column_bytes(statement, 1))
             guard let raw = blob, size > 0 else { continue }
+
             let count = size / MemoryLayout<Double>.size
             let vector = Array(UnsafeBufferPointer(start: raw.assumingMemoryBound(to: Double.self), count: count))
             results.append((pageID: pid, vector: vector))
@@ -1537,6 +1616,7 @@ actor KnowledgeStorage {
         try initialize()
 
         let sql = "DELETE FROM websites WHERE id = ?"
+
         try execute(
             sql,
             bindValues: { statement in
@@ -1548,6 +1628,7 @@ actor KnowledgeStorage {
         try initialize()
 
         let sql = "SELECT * FROM pages WHERE website_id = ? ORDER BY timestamp DESC"
+
         return try await queryPages(
             sql: sql,
             bindValues: { statement in
@@ -1600,17 +1681,22 @@ actor KnowledgeStorage {
     static func sanitizeFTSQuery(_ raw: String) -> String {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return "" }
+
         if trimmed.contains("\"") || trimmed.contains("*")
-            || trimmed.range(of: #"\b(AND|OR|NOT|NEAR)\b"#, options: .regularExpression) != nil {
+            || trimmed.range(of: #"\b(AND|OR|NOT|NEAR)\b"#, options: .regularExpression) != nil
+        {
             let tokens =
                 trimmed
                 .components(separatedBy: CharacterSet.alphanumerics.inverted)
                 .filter { !$0.isEmpty && !["and", "or", "not", "near"].contains($0.lowercased()) }
                 .prefix(12)
                 .map { "\"\($0.replacingOccurrences(of: "\"", with: "\"\""))\"" }
+
             return tokens.joined(separator: " AND ")
         }
+
         let escaped = trimmed.replacingOccurrences(of: "\"", with: "\"\"")
+
         return "\"\(escaped)\""
     }
 
@@ -1631,6 +1717,7 @@ actor KnowledgeStorage {
         }
 
         sqlite3_bind_text(statement, 1, "\"\(cleaned)\"", -1, SQLITE_TRANSIENT)
+
         return sqlite3_step(statement) == SQLITE_ROW
     }
 
@@ -1640,6 +1727,7 @@ actor KnowledgeStorage {
         guard let page = try await fetchPage(pageID: pageID) else { return }
 
         let sql = "DELETE FROM pages WHERE id = ?"
+
         try execute(
             sql,
             bindValues: { statement in
@@ -1685,6 +1773,7 @@ actor KnowledgeStorage {
                 } else {
                     sqlite3_bind_null(statement, 1)
                 }
+
                 sqlite3_bind_text(statement, 2, websiteID, -1, SQLITE_TRANSIENT)
             })
 
@@ -1695,6 +1784,7 @@ actor KnowledgeStorage {
         try initialize()
 
         let sql = "UPDATE websites SET topic_id = ? WHERE id = ?"
+
         try execute(
             sql,
             bindValues: { [self] statement in
@@ -1703,6 +1793,7 @@ actor KnowledgeStorage {
                 } else {
                     sqlite3_bind_null(statement, 1)
                 }
+
                 sqlite3_bind_text(statement, 2, websiteID, -1, SQLITE_TRANSIENT)
             })
 
@@ -1713,6 +1804,7 @@ actor KnowledgeStorage {
         try initialize()
 
         let sql = "UPDATE pages SET topic_id = ? WHERE id = ?"
+
         try execute(
             sql,
             bindValues: { [self] statement in
@@ -1721,6 +1813,7 @@ actor KnowledgeStorage {
                 } else {
                     sqlite3_bind_null(statement, 1)
                 }
+
                 sqlite3_bind_text(statement, 2, pageID, -1, SQLITE_TRANSIENT)
             })
     }
@@ -1731,21 +1824,26 @@ actor KnowledgeStorage {
         var websiteID: String?
         var lookup: OpaquePointer?
         defer { sqlite3_finalize(lookup) }
+
         guard
             sqlite3_prepare_v2(db, "SELECT website_id FROM pages WHERE id = ?", -1, &lookup, nil)
                 == SQLITE_OK
         else {
             throw StorageError.failedToPrepare(String(cString: sqlite3_errmsg(db)))
         }
+
         sqlite3_bind_text(lookup, 1, pageID, -1, SQLITE_TRANSIENT)
+
         if sqlite3_step(lookup) == SQLITE_ROW {
             websiteID = String(cString: sqlite3_column_text(lookup, 0))
         }
+
         guard let websiteID else { return }
 
         var currentTopicID: String?
         var currentStatement: OpaquePointer?
         defer { sqlite3_finalize(currentStatement) }
+
         guard
             sqlite3_prepare_v2(
                 db, "SELECT topic_id FROM websites WHERE id = ?", -1, &currentStatement, nil)
@@ -1753,15 +1851,19 @@ actor KnowledgeStorage {
         else {
             throw StorageError.failedToPrepare(String(cString: sqlite3_errmsg(db)))
         }
+
         sqlite3_bind_text(currentStatement, 1, websiteID, -1, SQLITE_TRANSIENT)
+
         if sqlite3_step(currentStatement) == SQLITE_ROW,
-            let raw = sqlite3_column_text(currentStatement, 0) {
+            let raw = sqlite3_column_text(currentStatement, 0)
+        {
             currentTopicID = String(cString: raw)
         }
 
         var counts: [(topicID: String, count: Int)] = []
         var voteStatement: OpaquePointer?
         defer { sqlite3_finalize(voteStatement) }
+
         guard
             sqlite3_prepare_v2(
                 db,
@@ -1775,7 +1877,9 @@ actor KnowledgeStorage {
         else {
             throw StorageError.failedToPrepare(String(cString: sqlite3_errmsg(db)))
         }
+
         sqlite3_bind_text(voteStatement, 1, websiteID, -1, SQLITE_TRANSIENT)
+
         while sqlite3_step(voteStatement) == SQLITE_ROW {
             let topicID = String(cString: sqlite3_column_text(voteStatement, 0))
             let count = Int(sqlite3_column_int(voteStatement, 1))
@@ -1809,8 +1913,10 @@ actor KnowledgeStorage {
             try execute(
                 "DELETE FROM page_embeddings WHERE page_id IN (SELECT p.id FROM pages p JOIN websites w ON p.website_id = w.id WHERE w.topic_id IS NULL)"
             )
+
             try execute("DELETE FROM pages WHERE website_id IN (SELECT id FROM websites WHERE topic_id IS NULL)")
             try execute("DELETE FROM websites WHERE topic_id IS NULL")
+
             return
         }
 
@@ -1861,20 +1967,24 @@ actor KnowledgeStorage {
         let apple = Website(
             domain: "apple.com", displayName: "Apple", summary: "Official Apple developer and product news.",
             topicID: techID)
+
         let verge = Website(
             domain: "theverge.com", displayName: "The Verge", summary: "Tech news, reviews, and culture.",
             topicID: techID)
+
         let github = Website(
             domain: "github.com", displayName: "GitHub", summary: "Where the world builds software.", topicID: techID)
+
         let nature = Website(
             domain: "nature.com", displayName: "Nature", summary: "Peer-reviewed scientific research.",
             topicID: scienceID)
+
         let arxiv = Website(
             domain: "arxiv.org", displayName: "arXiv", summary: "Open-access research preprints.", topicID: scienceID)
+
         let wsj = Website(
             domain: "wsj.com", displayName: "Wall St. Journal", summary: "Financial and business news.",
             topicID: financeID)
-
         for site in [apple, verge, github, nature, arxiv, wsj] {
             try createWebsite(website: site)
         }
@@ -1883,74 +1993,87 @@ actor KnowledgeStorage {
             SeedPage(
                 website: apple,
                 title: "Apple Intelligence: On-Device AI in iOS 18",
-                content: "Apple Intelligence is Apple's personal AI system deeply integrated into iOS 18, iPadOS 18, and macOS Sequoia. It processes most tasks entirely on-device using a 3-billion parameter language model, ensuring user data never leaves the device. Key capabilities include Writing Tools for rewriting and summarising text across all apps, Image Playground for generating images from text descriptions, and an upgraded Siri with richer context awareness. Apple partnered with OpenAI to offer optional ChatGPT integration for queries the on-device model cannot handle, with explicit user consent required each time. The on-device model runs on the Neural Engine inside A17 Pro and M-series chips. Private Cloud Compute routes more complex requests to Apple silicon servers where data is not retained. This architecture is Apple's answer to balancing AI capability with privacy."
+                content:
+                    "Apple Intelligence is Apple's personal AI system deeply integrated into iOS 18, iPadOS 18, and macOS Sequoia. It processes most tasks entirely on-device using a 3-billion parameter language model, ensuring user data never leaves the device. Key capabilities include Writing Tools for rewriting and summarising text across all apps, Image Playground for generating images from text descriptions, and an upgraded Siri with richer context awareness. Apple partnered with OpenAI to offer optional ChatGPT integration for queries the on-device model cannot handle, with explicit user consent required each time. The on-device model runs on the Neural Engine inside A17 Pro and M-series chips. Private Cloud Compute routes more complex requests to Apple silicon servers where data is not retained. This architecture is Apple's answer to balancing AI capability with privacy."
             ),
 
             SeedPage(
                 website: apple,
                 title: "WWDC 2025: Swift 6 and SwiftUI Advances",
-                content: "WWDC 2025 introduced Swift 6 with complete concurrency safety enforced at compile time, eliminating data races by default. SwiftUI gained a new observation framework using the @Observable macro, replacing ObservableObject for most patterns. The conference also unveiled visionOS 3 with hand-tracking improvements and a new spatial canvas API. Xcode 17 ships with a native AI code-completion engine powered by Apple Intelligence, offering context-aware suggestions across the entire project. The new Swift Testing library replaces XCTest for most unit testing scenarios with a macro-based syntax. Developers gained new APIs for Live Activities on the Dynamic Island and expanded WidgetKit support for interactive widgets with real-time server push."
+                content:
+                    "WWDC 2025 introduced Swift 6 with complete concurrency safety enforced at compile time, eliminating data races by default. SwiftUI gained a new observation framework using the @Observable macro, replacing ObservableObject for most patterns. The conference also unveiled visionOS 3 with hand-tracking improvements and a new spatial canvas API. Xcode 17 ships with a native AI code-completion engine powered by Apple Intelligence, offering context-aware suggestions across the entire project. The new Swift Testing library replaces XCTest for most unit testing scenarios with a macro-based syntax. Developers gained new APIs for Live Activities on the Dynamic Island and expanded WidgetKit support for interactive widgets with real-time server push."
             ),
 
             SeedPage(
                 website: verge,
                 title: "The State of AI Browsers in 2025",
-                content: "AI-integrated browsers have moved from novelty to mainstream in 2025. Arc Browser by The Browser Company pioneered sidebar AI with Claude integration, letting users ask questions about the current page. Opera introduced Aria, a built-in AI assistant with real-time web search. Brave added a local on-device LLM option using Llama models so queries never leave the computer. Microsoft Edge's Copilot evolved into a full agentic assistant capable of filling forms, summarising PDFs, and composing emails from within the browser. Apple's Safari 18 gained Intelligent Search, distilling long articles into bullet-point summaries using on-device Apple Intelligence. The key differentiator across all these products is privacy: local inference wins for sensitive queries while cloud models remain superior for complex reasoning tasks."
+                content:
+                    "AI-integrated browsers have moved from novelty to mainstream in 2025. Arc Browser by The Browser Company pioneered sidebar AI with Claude integration, letting users ask questions about the current page. Opera introduced Aria, a built-in AI assistant with real-time web search. Brave added a local on-device LLM option using Llama models so queries never leave the computer. Microsoft Edge's Copilot evolved into a full agentic assistant capable of filling forms, summarising PDFs, and composing emails from within the browser. Apple's Safari 18 gained Intelligent Search, distilling long articles into bullet-point summaries using on-device Apple Intelligence. The key differentiator across all these products is privacy: local inference wins for sensitive queries while cloud models remain superior for complex reasoning tasks."
             ),
 
             SeedPage(
                 website: verge,
                 title: "Why On-Device AI Matters for Privacy",
-                content: "Running AI models locally on a device rather than in the cloud has profound privacy implications. When a user's queries and documents never leave their phone or laptop, they cannot be logged, analysed, or monetised by a server operator. On-device models like Apple's 3B model and Llama 3.2 3B make this practical on modern hardware. The tradeoff is capability: cloud models like GPT-4o and Claude 3.5 Sonnet have orders of magnitude more parameters and broader knowledge. Hybrid approaches are emerging where a small local model handles routine tasks and routes sensitive or complex queries to the cloud only with explicit user permission. For a personal browser with a knowledge base of reading history, on-device inference is the only reasonable privacy choice."
+                content:
+                    "Running AI models locally on a device rather than in the cloud has profound privacy implications. When a user's queries and documents never leave their phone or laptop, they cannot be logged, analysed, or monetised by a server operator. On-device models like Apple's 3B model and Llama 3.2 3B make this practical on modern hardware. The tradeoff is capability: cloud models like GPT-4o and Claude 3.5 Sonnet have orders of magnitude more parameters and broader knowledge. Hybrid approaches are emerging where a small local model handles routine tasks and routes sensitive or complex queries to the cloud only with explicit user permission. For a personal browser with a knowledge base of reading history, on-device inference is the only reasonable privacy choice."
             ),
 
             SeedPage(
                 website: github,
                 title: "GitHub Copilot Workspace: AI-Native Development",
-                content: "GitHub Copilot Workspace is a new agentic coding environment that starts from a GitHub issue and produces a fully implemented pull request. The user describes a task in natural language; Copilot plans the required file changes, writes the code across multiple files, runs tests, and submits a PR. It uses GPT-4o under the hood with a specialised code-execution sandbox. Workspace maintains full conversation context across the planning and implementation phases, allowing developers to redirect the agent mid-task. Early benchmarks show it completes simple bug-fix issues end-to-end in under five minutes. The product is positioned as an AI pair programmer rather than a code autocomplete tool, handling whole-feature implementation rather than line-level suggestions."
+                content:
+                    "GitHub Copilot Workspace is a new agentic coding environment that starts from a GitHub issue and produces a fully implemented pull request. The user describes a task in natural language; Copilot plans the required file changes, writes the code across multiple files, runs tests, and submits a PR. It uses GPT-4o under the hood with a specialised code-execution sandbox. Workspace maintains full conversation context across the planning and implementation phases, allowing developers to redirect the agent mid-task. Early benchmarks show it completes simple bug-fix issues end-to-end in under five minutes. The product is positioned as an AI pair programmer rather than a code autocomplete tool, handling whole-feature implementation rather than line-level suggestions."
             ),
 
             SeedPage(
                 website: github,
                 title: "GitHub Actions 2025: Faster CI/CD",
-                content: "GitHub Actions received major performance and security upgrades in 2025. New arm64 Linux runners are 40% faster and 50% cheaper than the previous x64 equivalents, driven by custom Ampere Altra hardware in GitHub's data centres. The cache action now supports cross-workflow cache sharing within the same repository, cutting cold-start times on monorepos dramatically. Secrets management was overhauled: organisation-level OIDC token binding means third-party cloud credentials are scoped to specific workflows and auto-rotate. The new Deployments API gives fine-grained control over multi-environment promotion with approval gates built into the workflow YAML. GitHub also launched a built-in code-scanning feature that runs Copilot-powered security analysis on every pull request."
+                content:
+                    "GitHub Actions received major performance and security upgrades in 2025. New arm64 Linux runners are 40% faster and 50% cheaper than the previous x64 equivalents, driven by custom Ampere Altra hardware in GitHub's data centres. The cache action now supports cross-workflow cache sharing within the same repository, cutting cold-start times on monorepos dramatically. Secrets management was overhauled: organisation-level OIDC token binding means third-party cloud credentials are scoped to specific workflows and auto-rotate. The new Deployments API gives fine-grained control over multi-environment promotion with approval gates built into the workflow YAML. GitHub also launched a built-in code-scanning feature that runs Copilot-powered security analysis on every pull request."
             ),
 
             SeedPage(
                 website: nature,
                 title: "Large Language Models Show Signs of Compositional Reasoning",
-                content: "A study published in Nature Machine Intelligence found that frontier large language models demonstrate a limited but measurable capacity for compositional reasoning — the ability to combine learned concepts in novel ways not seen during training. Researchers at DeepMind tested GPT-4, Claude 3, and Gemini Ultra on a benchmark of 10,000 novel symbol-manipulation tasks. All three models exceeded random baselines and generalised to unseen compositions, though accuracy dropped sharply with task depth beyond five compositional steps. The authors argue this suggests emergent systematic generalisation rather than pure memorisation, challenging earlier claims that transformers fundamentally cannot reason. The finding has implications for AI safety: models that can compose concepts may also be able to reason about their own constraints."
+                content:
+                    "A study published in Nature Machine Intelligence found that frontier large language models demonstrate a limited but measurable capacity for compositional reasoning — the ability to combine learned concepts in novel ways not seen during training. Researchers at DeepMind tested GPT-4, Claude 3, and Gemini Ultra on a benchmark of 10,000 novel symbol-manipulation tasks. All three models exceeded random baselines and generalised to unseen compositions, though accuracy dropped sharply with task depth beyond five compositional steps. The authors argue this suggests emergent systematic generalisation rather than pure memorisation, challenging earlier claims that transformers fundamentally cannot reason. The finding has implications for AI safety: models that can compose concepts may also be able to reason about their own constraints."
             ),
 
             SeedPage(
                 website: arxiv,
                 title: "Retrieval-Augmented Generation: A Survey",
-                content: "Retrieval-Augmented Generation (RAG) enhances language model responses by first retrieving relevant documents from a corpus and then conditioning generation on those documents. This approach grounds the model's output in verifiable source material, reducing hallucination and extending the effective knowledge cutoff beyond training data. The survey covers three retrieval paradigms: sparse retrieval using BM25 keyword matching, dense retrieval using bi-encoder embeddings, and hybrid approaches combining both. Key challenges include retrieval latency, context window limits when many documents are retrieved, and faithfulness — ensuring the model cites sources it actually used. Advanced techniques like HyDE (Hypothetical Document Embeddings) generate a synthetic answer first, then retrieve documents similar to the hypothesis, improving recall on complex queries. RAG is now standard practice for enterprise AI deployments requiring factual accuracy."
+                content:
+                    "Retrieval-Augmented Generation (RAG) enhances language model responses by first retrieving relevant documents from a corpus and then conditioning generation on those documents. This approach grounds the model's output in verifiable source material, reducing hallucination and extending the effective knowledge cutoff beyond training data. The survey covers three retrieval paradigms: sparse retrieval using BM25 keyword matching, dense retrieval using bi-encoder embeddings, and hybrid approaches combining both. Key challenges include retrieval latency, context window limits when many documents are retrieved, and faithfulness — ensuring the model cites sources it actually used. Advanced techniques like HyDE (Hypothetical Document Embeddings) generate a synthetic answer first, then retrieve documents similar to the hypothesis, improving recall on complex queries. RAG is now standard practice for enterprise AI deployments requiring factual accuracy."
             ),
 
             SeedPage(
                 website: arxiv,
                 title: "Mixture of Experts Scaling in Language Models",
-                content: "Mixture of Experts (MoE) architecture allows language models to scale parameter count without proportionally increasing compute per token. In an MoE transformer, each token is routed to a small subset of specialised feed-forward networks called experts, typically 2 out of 64 or 128. Mistral's Mixtral 8x7B demonstrated that an MoE model with 46.7B total parameters matches a dense 70B model on most benchmarks while using roughly 12B parameters per forward pass. Google's Gemini 1.5 Pro uses a MoE design to achieve a one-million-token context window at practical serving costs. The key challenge is load balancing: auxiliary losses encourage uniform expert utilisation but can conflict with optimal routing. MoE models are now the dominant architecture for models above 30B effective parameters."
+                content:
+                    "Mixture of Experts (MoE) architecture allows language models to scale parameter count without proportionally increasing compute per token. In an MoE transformer, each token is routed to a small subset of specialised feed-forward networks called experts, typically 2 out of 64 or 128. Mistral's Mixtral 8x7B demonstrated that an MoE model with 46.7B total parameters matches a dense 70B model on most benchmarks while using roughly 12B parameters per forward pass. Google's Gemini 1.5 Pro uses a MoE design to achieve a one-million-token context window at practical serving costs. The key challenge is load balancing: auxiliary losses encourage uniform expert utilisation but can conflict with optimal routing. MoE models are now the dominant architecture for models above 30B effective parameters."
             ),
 
             SeedPage(
                 website: wsj,
                 title: "Federal Reserve Holds Rates as Inflation Cools",
-                content: "The Federal Reserve held its benchmark interest rate steady in the 5.25–5.50% range for the third consecutive meeting after inflation data showed the consumer price index declining to 2.4% year-over-year, approaching the Fed's 2% target. Chair Jerome Powell noted that the labour market remains resilient with unemployment at 3.9% but signalled the committee needs several more months of data before cutting rates. Markets priced in a first 25-basis-point cut for September with 70% probability following the announcement. Treasury yields fell across the curve, with the 10-year dropping to 4.2%. Equity markets rallied 1.4% on the day. The Fed's dot plot showed a median projection of two cuts in 2025 and three in 2026, slightly more dovish than the previous quarter's projections."
+                content:
+                    "The Federal Reserve held its benchmark interest rate steady in the 5.25–5.50% range for the third consecutive meeting after inflation data showed the consumer price index declining to 2.4% year-over-year, approaching the Fed's 2% target. Chair Jerome Powell noted that the labour market remains resilient with unemployment at 3.9% but signalled the committee needs several more months of data before cutting rates. Markets priced in a first 25-basis-point cut for September with 70% probability following the announcement. Treasury yields fell across the curve, with the 10-year dropping to 4.2%. Equity markets rallied 1.4% on the day. The Fed's dot plot showed a median projection of two cuts in 2025 and three in 2026, slightly more dovish than the previous quarter's projections."
             ),
 
             SeedPage(
                 website: wsj,
                 title: "AI Chip Demand Reshapes Semiconductor Industry",
-                content: "Demand for AI accelerator chips has fundamentally restructured the global semiconductor supply chain. NVIDIA's H100 and H200 GPUs command lead times of 12 months or more, with spot-market prices reaching four times the list price. AMD's MI300X is gaining data centre traction as an alternative, offering higher memory bandwidth for inference workloads. Intel's Gaudi 3 is targeting the mid-tier training market. Meanwhile, hyperscalers including Google (TPU v5), Amazon (Trainium 2), and Microsoft (Maia 100) are deploying custom silicon to reduce dependence on NVIDIA and lower cost-per-token for inference. The IEA estimates AI data centres will consume 1,000 TWh of electricity annually by 2026, driving co-location demand near hydroelectric and nuclear power sources. TSMC's 3nm node is fully allocated to AI chips through 2025."
+                content:
+                    "Demand for AI accelerator chips has fundamentally restructured the global semiconductor supply chain. NVIDIA's H100 and H200 GPUs command lead times of 12 months or more, with spot-market prices reaching four times the list price. AMD's MI300X is gaining data centre traction as an alternative, offering higher memory bandwidth for inference workloads. Intel's Gaudi 3 is targeting the mid-tier training market. Meanwhile, hyperscalers including Google (TPU v5), Amazon (Trainium 2), and Microsoft (Maia 100) are deploying custom silicon to reduce dependence on NVIDIA and lower cost-per-token for inference. The IEA estimates AI data centres will consume 1,000 TWh of electricity annually by 2026, driving co-location demand near hydroelectric and nuclear power sources. TSMC's 3nm node is fully allocated to AI chips through 2025."
             )
         ]
 
         var offset: TimeInterval = 0
+
         for entry in entries {
             let pageURL =
                 "https://\(entry.website.domain)/\(entry.title.lowercased().replacingOccurrences(of: " ", with: "-").prefix(60))"
+
             let page = PageContent(
                 websiteID: entry.website.id,
                 url: pageURL,
@@ -1961,6 +2084,7 @@ actor KnowledgeStorage {
                 readingTime: Int.random(in: 4...12),
                 scrollDepth: Double.random(in: 0.6...1.0)
             )
+
             offset += 3600 * 2
             let seedHash = Self.contentHash(for: entry.content)
             _ = try savePage(page, contentHash: seedHash)
@@ -2020,11 +2144,13 @@ actor KnowledgeStorage {
             sql,
             bindValues: { [self] statement in
                 sqlite3_bind_text(statement, 1, annotation.id, -1, SQLITE_TRANSIENT)
+
                 if let pid = annotation.pageID {
                     sqlite3_bind_text(statement, 2, pid, -1, SQLITE_TRANSIENT)
                 } else {
                     sqlite3_bind_null(statement, 2)
                 }
+
                 sqlite3_bind_text(statement, 3, annotation.normalizedURL, -1, SQLITE_TRANSIENT)
                 sqlite3_bind_text(statement, 4, annotation.url, -1, SQLITE_TRANSIENT)
                 sqlite3_bind_text(statement, 5, annotation.text, -1, SQLITE_TRANSIENT)
@@ -2050,12 +2176,14 @@ actor KnowledgeStorage {
             sqlite3_bind_text(statement, 3, prefix, -1, SQLITE_TRANSIENT)
             sqlite3_bind_text(statement, 4, suffix, -1, SQLITE_TRANSIENT)
         }
+
         return results.first
     }
 
     func fetchAnnotations(normalizedURL: String) async throws -> [Annotation] {
         try initialize()
         let sql = "SELECT * FROM annotations WHERE normalized_url = ? ORDER BY created_at ASC"
+
         return try await queryAnnotations(sql: sql) { [self] statement in
             sqlite3_bind_text(statement, 1, normalizedURL, -1, SQLITE_TRANSIENT)
         }
@@ -2064,6 +2192,7 @@ actor KnowledgeStorage {
     func fetchAnnotations(pageID: String) async throws -> [Annotation] {
         try initialize()
         let sql = "SELECT * FROM annotations WHERE page_id = ? ORDER BY created_at ASC"
+
         return try await queryAnnotations(sql: sql) { [self] statement in
             sqlite3_bind_text(statement, 1, pageID, -1, SQLITE_TRANSIENT)
         }
@@ -2071,9 +2200,11 @@ actor KnowledgeStorage {
 
     func fetchAnnotations(pageIDs: [String]) async throws -> [Annotation] {
         guard !pageIDs.isEmpty else { return [] }
+
         try initialize()
         let placeholders = Array(repeating: "?", count: pageIDs.count).joined(separator: ",")
         let sql = "SELECT * FROM annotations WHERE page_id IN (\(placeholders)) ORDER BY created_at ASC"
+
         return try await queryAnnotations(sql: sql) { [self] statement in
             for (index, id) in pageIDs.enumerated() {
                 sqlite3_bind_text(statement, Int32(index + 1), id, -1, SQLITE_TRANSIENT)
@@ -2083,9 +2214,11 @@ actor KnowledgeStorage {
 
     func fetchPages(websiteIDs: [String]) async throws -> [PageContent] {
         guard !websiteIDs.isEmpty else { return [] }
+
         try initialize()
         let placeholders = Array(repeating: "?", count: websiteIDs.count).joined(separator: ",")
         let sql = "SELECT * FROM pages WHERE website_id IN (\(placeholders)) ORDER BY timestamp DESC"
+
         return try await queryPages(
             sql: sql,
             bindValues: { [self] statement in
@@ -2098,6 +2231,7 @@ actor KnowledgeStorage {
     func deleteAnnotation(id: String) async throws {
         try initialize()
         let sql = "DELETE FROM annotations WHERE id = ?"
+
         try execute(
             sql,
             bindValues: { [self] statement in
@@ -2115,6 +2249,7 @@ actor KnowledgeStorage {
         }
 
         sqlite3_bind_text(statement, 1, normalizedURL, -1, SQLITE_TRANSIENT)
+
         guard sqlite3_step(statement) == SQLITE_ROW else { return nil }
 
         return String(cString: sqlite3_column_text(statement, 0))
@@ -2134,6 +2269,7 @@ actor KnowledgeStorage {
         bindValues?(statement)
 
         var results: [Annotation] = []
+
         while sqlite3_step(statement) == SQLITE_ROW {
             let id = String(cString: sqlite3_column_text(statement, 0))
             let pageID =
@@ -2156,6 +2292,7 @@ actor KnowledgeStorage {
                     createdAt: createdAt
                 ))
         }
+
         return results
     }
 
@@ -2167,7 +2304,6 @@ actor KnowledgeStorage {
 
         let fileManager = FileManager.default
         let appSupportDirectory = URL(fileURLWithPath: dbPath).deletingLastPathComponent()
-
         if fileManager.fileExists(atPath: appSupportDirectory.path) {
             let files = try fileManager.contentsOfDirectory(at: appSupportDirectory, includingPropertiesForKeys: nil)
             for file in files {
@@ -2213,6 +2349,7 @@ actor KnowledgeStorage {
             if sqlite3_column_type(statement, 4) != SQLITE_NULL {
                 oldestTimestamp = sqlite3_column_int64(statement, 4)
             }
+
             if sqlite3_column_type(statement, 5) != SQLITE_NULL {
                 newestTimestamp = sqlite3_column_int64(statement, 5)
             }
@@ -2245,6 +2382,7 @@ actor KnowledgeStorage {
         bindValues?(statement)
 
         var results: [PageContent] = []
+
         while sqlite3_step(statement) == SQLITE_ROW {
             results.append(try parsePage(from: statement))
         }
@@ -2263,6 +2401,7 @@ actor KnowledgeStorage {
         bindValues?(statement)
 
         var results: [Website] = []
+
         while sqlite3_step(statement) == SQLITE_ROW {
             results.append(try parseWebsite(from: statement))
         }
@@ -2281,6 +2420,7 @@ actor KnowledgeStorage {
         bindValues?(statement)
 
         var results: [Topic] = []
+
         while sqlite3_step(statement) == SQLITE_ROW {
             results.append(try parseTopic(from: statement))
         }
@@ -2318,7 +2458,8 @@ actor KnowledgeStorage {
 
                 cursor = tail
                 while let ptr = cursor, ptr.pointee != 0,
-                    ptr.pointee == 0x20 || ptr.pointee == 0x09 || ptr.pointee == 0x0A || ptr.pointee == 0x0D {
+                    ptr.pointee == 0x20 || ptr.pointee == 0x09 || ptr.pointee == 0x0A || ptr.pointee == 0x0D
+                {
                     cursor = ptr.advanced(by: 1)
                 }
             }
@@ -2340,6 +2481,7 @@ actor KnowledgeStorage {
         bind(statement)
 
         var results: [T] = []
+
         while sqlite3_step(statement) == SQLITE_ROW {
             results.append(try row(statement))
         }
@@ -2360,6 +2502,7 @@ actor KnowledgeStorage {
         }
 
         bind(statement)
+
         guard sqlite3_step(statement) == SQLITE_ROW else { return nil }
 
         return try row(statement)
@@ -2529,6 +2672,7 @@ actor KnowledgeStorage {
                 prefix = ""
                 suffix = ""
             }
+
             return SeedHighlight(text: text, prefix: prefix, suffix: suffix)
         }
     }

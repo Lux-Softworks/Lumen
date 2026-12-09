@@ -26,6 +26,7 @@ nonisolated enum StarSpin {
     static func settle(fromAngle angle: Double) -> Settle {
         let nearestRestAfterAQuarterTurn = ((angle + restingStep) / restingStep).rounded(.up) * restingStep
         let distance = nearestRestAfterAQuarterTurn - angle
+
         return Settle(
             targetAngle: nearestRestAfterAQuarterTurn,
             duration: 2 * distance / radiansPerSecond

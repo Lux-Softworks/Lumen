@@ -36,6 +36,7 @@ struct HardenedWebView: UIViewControllerRepresentable {
 
         func startSpinning() {
             guard let starView = starView else { return }
+
             let currentAngle =
                 (starView.layer.presentation()?.value(forKeyPath: "transform.rotation.z") as? CGFloat) ?? 0
             starView.transform = .identity
@@ -56,6 +57,7 @@ struct HardenedWebView: UIViewControllerRepresentable {
         func observeScrollOffset(_ scrollView: UIScrollView) {
             scrollObservation = scrollView.observe(\.contentOffset, options: [.new]) { [weak self] sv, _ in
                 guard let self, !self.isRefreshing else { return }
+
                 let y = sv.contentOffset.y
                 guard y < 0 else {
                     if self.starView?.alpha != 0 {
@@ -64,9 +66,11 @@ struct HardenedWebView: UIViewControllerRepresentable {
                             self.starView?.transform = .identity
                         }
                     }
+
                     return
                 }
                 guard self.starView?.layer.animation(forKey: "spin") == nil else { return }
+
                 let progress = min(-y / 100.0, 1.0)
                 self.starView?.alpha = progress
                 self.starView?.transform = CGAffineTransform(rotationAngle: CGFloat(progress * .pi * 2))
@@ -77,6 +81,7 @@ struct HardenedWebView: UIViewControllerRepresentable {
             _ userContentController: WKUserContentController, didReceive message: WKScriptMessage
         ) {
             guard message.name == "insetProvider", let webView = message.webView else { return }
+
             parent.pushCurrentInsets(webView: webView, context: nil)
         }
 
@@ -121,14 +126,17 @@ struct HardenedWebView: UIViewControllerRepresentable {
         starImageView.layer.shadowOffset = .zero
         starImageView.translatesAutoresizingMaskIntoConstraints = false
         refreshControl.addSubview(starImageView)
+
         NSLayoutConstraint.activate([
             starImageView.centerXAnchor.constraint(equalTo: refreshControl.centerXAnchor),
             starImageView.centerYAnchor.constraint(equalTo: refreshControl.centerYAnchor)
         ])
+
         context.coordinator.starView = starImageView
 
         refreshControl.addTarget(
             context.coordinator, action: #selector(Coordinator.handleRefresh(_:)), for: .valueChanged)
+
         webView.scrollView.refreshControl = refreshControl
         webView.scrollView.backgroundColor = viewModel.themeColor ?? .black
         context.coordinator.refreshControl = refreshControl
@@ -167,6 +175,7 @@ struct HardenedWebView: UIViewControllerRepresentable {
         if context.coordinator.lastPageReadyToken != viewModel.pageReadyToken {
             context.coordinator.lastBottom = -1
             context.coordinator.lastPageReadyToken = viewModel.pageReadyToken
+
             if !viewModel.isLoading {
                 context.coordinator.refreshControl?.endRefreshing()
                 context.coordinator.stopSpinning()
@@ -180,7 +189,6 @@ struct HardenedWebView: UIViewControllerRepresentable {
         let bottom = Int(bottomInset)
 
         let needsUpdate = context == nil || bottom != context?.coordinator.lastBottom
-
         guard needsUpdate else { return }
 
         context?.coordinator.lastBottom = bottom
@@ -199,6 +207,7 @@ final class WebViewHostController: UIViewController {
     var webView: WKWebView? {
         didSet {
             guard let webView = webView, isViewLoaded else { return }
+
             setupWebView(webView)
         }
     }
@@ -211,6 +220,7 @@ final class WebViewHostController: UIViewController {
         didSet {
             let target = tintColor ?? .clear
             guard statusBarTintView?.backgroundColor != target else { return }
+
             UIView.animate(withDuration: 0.25) {
                 self.statusBarTintView?.backgroundColor = target
             }
@@ -220,6 +230,7 @@ final class WebViewHostController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .clear
+
         if let webView = webView {
             setupWebView(webView)
         }
@@ -240,6 +251,7 @@ final class WebViewHostController: UIViewController {
             if view.window == nil && tintHeightConstraint?.constant != height {
                 tintHeightConstraint?.constant = height
             }
+
             return
         }
 
@@ -251,12 +263,14 @@ final class WebViewHostController: UIViewController {
 
         let realHeight = view.window?.safeAreaInsets.top ?? height
         let heightConstraint = tint.heightAnchor.constraint(equalToConstant: realHeight)
+
         NSLayoutConstraint.activate([
             tint.topAnchor.constraint(equalTo: view.topAnchor),
             tint.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             tint.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             heightConstraint
         ])
+
         self.tintHeightConstraint = heightConstraint
         self.statusBarTintView = tint
     }
@@ -264,6 +278,7 @@ final class WebViewHostController: UIViewController {
     private func setupWebView(_ webView: WKWebView) {
         if webView.superview == view {
             webView.backgroundColor = tintColor ?? .black
+
             return
         }
 
@@ -275,6 +290,7 @@ final class WebViewHostController: UIViewController {
 
         let top = webView.topAnchor.constraint(equalTo: view.topAnchor, constant: 0)
         topConstraint = top
+
         NSLayoutConstraint.activate([
             top,
             webView.leadingAnchor.constraint(equalTo: view.leadingAnchor),

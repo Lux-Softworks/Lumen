@@ -27,6 +27,7 @@ nonisolated struct DockAppearance: Equatable, Sendable {
         let pillWidthProgress = CGFloat(frame[.pillWidthProgress])
         let rowWidth = CGFloat(geometry.rowWidth)
         let edgeInset = PillState.edgeInset(progress: pillWidthProgress, openWidth: rowWidth)
+
         let searchTextX = PillState.searchTextOffset(
             progress: pillWidthProgress,
             openWidth: rowWidth,
@@ -35,14 +36,19 @@ nonisolated struct DockAppearance: Equatable, Sendable {
                 frame[.leadingContentInset] + frame[.leadingSlotWidth] + frame[.leadingSlotPadding]
             )
         )
+
         let searchRowRamp = PillState.rampOpacity(
             progress: pillWidthProgress,
             from: PillState.searchRowStartProgress,
             to: PillState.searchRowSettledProgress
         )
-        let magGlassRamp = PillState.rampOpacity(progress: pillWidthProgress, from: PillState.glassFadedOutProgress, to: 0)
+
+        let magGlassRamp = PillState.rampOpacity(
+            progress: pillWidthProgress, from: PillState.glassFadedOutProgress, to: 0)
+
         let controlsRamp = PillState.rampOpacity(progress: pillProgress, from: controlsFadeStart, to: 0)
         let stripReveal = 1 - DockScrollHide(visibleHeight: frame[.sheetVisibleHeight]).amount
+
         let encroachment = DockTopRowLayout.fadeEncroachment(
             frame: frame,
             geometry: geometry,
@@ -55,11 +61,12 @@ nonisolated struct DockAppearance: Equatable, Sendable {
             .sheetY: geometry.screenHeight - frame[.sheetVisibleHeight] + frame[.dockOffset],
             .sheetCornerRadius: frame[.sheetCornerRadius],
             .surfaceMaskAlpha: dockAlpha,
-            .pillWidth: Double(PillState.width(
-                progress: pillWidthProgress,
-                closedWidth: PillState.closedWidth,
-                openWidth: rowWidth
-            )),
+            .pillWidth: Double(
+                PillState.width(
+                    progress: pillWidthProgress,
+                    closedWidth: PillState.closedWidth,
+                    openWidth: rowWidth
+                )),
             .pillMaskAlpha: stripReveal * dockAlpha,
             .leadingRiderX: Double(edgeInset),
             .trailingRiderX: -Double(edgeInset),
@@ -85,6 +92,7 @@ nonisolated struct DockAppearance: Equatable, Sendable {
             .coverY: geometry.screenHeight - frame[.coverVisibleHeight],
             .coverDarkness: frame[.coverDarkness]
         ]
+
         return DockAppearance(values: values)
     }
 }

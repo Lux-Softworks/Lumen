@@ -104,6 +104,7 @@ struct DockAppearanceTests {
 
     @Test func searchTextStartsUnderTheGlass() {
         let appearance = Self.appearance(of: Self.frame(for: .collapsed))
+
         let expected = PillState.searchTextOffset(
             progress: 0,
             openWidth: 361,

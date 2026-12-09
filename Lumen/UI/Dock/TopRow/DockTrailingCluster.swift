@@ -69,6 +69,7 @@ final class DockTrailingCluster: UIView {
 
     func layout(magGlassSize: CGFloat) {
         guard magGlassSize != self.magGlassSize else { return }
+
         self.magGlassSize = magGlassSize
         renderScaledSizes()
         setNeedsLayout()
@@ -95,6 +96,7 @@ final class DockTrailingCluster: UIView {
 
     func setIncognitoActive(_ isActive: Bool) {
         guard isActive != isIncognitoActive else { return }
+
         isIncognitoActive = isActive
         renderIncognito()
         setNeedsLayout()
@@ -153,12 +155,16 @@ final class DockTrailingCluster: UIView {
     }
 
     private func renderScaledSizes() {
-        reloadGlyph.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: reloadGlyphSide(), weight: .bold)
+        reloadGlyph.preferredSymbolConfiguration = UIImage.SymbolConfiguration(
+            pointSize: reloadGlyphSide(), weight: .bold)
+
         let eyesPointSize = DockTopRowLayout.incognitoEyesPointSize(magGlassSize: Double(magGlassSize))
+
         eyesGlyph.preferredSymbolConfiguration = UIImage.SymbolConfiguration(
             pointSize: CGFloat(eyesPointSize),
             weight: .semibold
         )
+
         incognitoLabel.font = UIFont.systemFont(ofSize: scaled(.incognitoFont), weight: .semibold)
     }
 
@@ -171,7 +177,8 @@ final class DockTrailingCluster: UIView {
         closedEyes.alpha = isActive ? 1 : 0
         closedEyes.transform = isActive ? .identity : swappedOut
         incognitoLabel.alpha = isActive ? 1 : 0
-        incognitoLabel.transform = isActive
+        incognitoLabel.transform =
+            isActive
             ? .identity
             : CGAffineTransform(translationX: incognitoLabel.intrinsicContentSize.width, y: 0)
         incognitoToggle.accessibilityLabel = isActive ? "Switch to regular tab" : "Open incognito tab"
@@ -180,7 +187,9 @@ final class DockTrailingCluster: UIView {
     private func updateSpin(isLoading: Bool, animated: Bool) {
         let startedLoading = isLoading && !self.isLoading
         self.isLoading = isLoading
+
         guard startedLoading, animated, !UIAccessibility.isReduceMotionEnabled else { return }
+
         let spin = CASpringAnimation(keyPath: "transform.rotation.z")
         spin.mass = 1
         spin.stiffness = Self.spinStiffness
@@ -202,38 +211,48 @@ final class DockTrailingCluster: UIView {
         let height = Self.buttonSide
         let iconWidth = magGlassSize * CGFloat(DockTopRowLayout.incognitoToggleScale)
         let trailingPadding = isIncognitoActive ? 2 * scaled(.incognitoPadding) : 0
+
         let iconBox = CGRect(
             x: toggleWidth - trailingPadding - iconWidth,
             y: (height - magGlassSize) / 2,
             width: iconWidth,
             height: magGlassSize
         )
+
         let labelWidth = incognitoLabel.intrinsicContentSize.width
         place(toggleTone, in: CGRect(x: 0, y: 0, width: toggleWidth, height: height))
         place(eyesGlyph, in: iconBox)
         let closedEyesSize = DockTopRowLayout.closedEyesSize(magGlassSize: Double(magGlassSize))
-        place(closedEyes, in: CGRect(
-            x: iconBox.midX - closedEyesSize.width / 2,
-            y: iconBox.midY - closedEyesSize.height / 2,
-            width: closedEyesSize.width,
-            height: closedEyesSize.height
-        ))
-        place(incognitoLabelClip, in: CGRect(
-            x: iconBox.minX - Self.incognitoLabelSpacing - labelWidth,
-            y: 0,
-            width: labelWidth,
-            height: height
-        ))
+
+        place(
+            closedEyes,
+            in: CGRect(
+                x: iconBox.midX - closedEyesSize.width / 2,
+                y: iconBox.midY - closedEyesSize.height / 2,
+                width: closedEyesSize.width,
+                height: closedEyesSize.height
+            ))
+
+        place(
+            incognitoLabelClip,
+            in: CGRect(
+                x: iconBox.minX - Self.incognitoLabelSpacing - labelWidth,
+                y: 0,
+                width: labelWidth,
+                height: height
+            ))
+
         place(incognitoLabel, in: CGRect(x: 0, y: 0, width: labelWidth, height: height))
     }
 
     private var toggleWidth: CGFloat {
-        CGFloat(DockTopRowLayout.incognitoToggleWidth(
-            magGlassSize: Double(magGlassSize),
-            labelWidth: Double(incognitoLabel.intrinsicContentSize.width),
-            padding: Double(scaled(.incognitoPadding)),
-            isIncognitoActive: isIncognitoActive
-        ))
+        CGFloat(
+            DockTopRowLayout.incognitoToggleWidth(
+                magGlassSize: Double(magGlassSize),
+                labelWidth: Double(incognitoLabel.intrinsicContentSize.width),
+                padding: Double(scaled(.incognitoPadding)),
+                isIncognitoActive: isIncognitoActive
+            ))
     }
 
     private func reloadGlyphSide() -> CGFloat {
@@ -267,6 +286,7 @@ private final class DockClosedEyesView: UIView {
         guard let shapeLayer = layer as? CAShapeLayer else {
             preconditionFailure("DockClosedEyesView must be backed by a CAShapeLayer")
         }
+
         return shapeLayer
     }
 
@@ -310,23 +330,29 @@ private final class DockClosedEyesView: UIView {
         let totalWidth = eyeWidth * 2 + eyeGap
         let startX = (rect.width - totalWidth) / 2
         let baseY = rect.height / 2 + baseLineDrop
+
         for i in 0..<2 {
             let isLeftEye = i == 0
             let leftX = startX + CGFloat(i) * (eyeWidth + eyeGap)
             let rightX = leftX + eyeWidth
             path.move(to: CGPoint(x: leftX, y: baseY))
+
             path.addQuadCurve(
                 to: CGPoint(x: rightX, y: baseY),
                 control: CGPoint(x: leftX + eyeWidth / 2, y: baseY - eyeArc)
             )
+
             let outerX = isLeftEye ? leftX : rightX
             let direction: CGFloat = isLeftEye ? -1 : 1
             path.move(to: CGPoint(x: outerX, y: baseY - lashRootLift))
-            path.addLine(to: CGPoint(
-                x: outerX + direction * lashLength * lashReach,
-                y: baseY - lashLength * lashRise
-            ))
+
+            path.addLine(
+                to: CGPoint(
+                    x: outerX + direction * lashLength * lashReach,
+                    y: baseY - lashLength * lashRise
+                ))
         }
+
         return path
     }
 }

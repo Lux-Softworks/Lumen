@@ -67,7 +67,9 @@ final class BrowserViewModel: NSObject, ObservableObject {
 
             nav.onThreatDetected = { [weak self] event in
                 guard let self else { return }
+
                 self.threatEvents.append(event)
+
                 if self.threatEvents.count > Self.maxThreatEvents {
                     self.threatEvents.removeFirst(self.threatEvents.count - Self.maxThreatEvents)
                 }
@@ -76,6 +78,7 @@ final class BrowserViewModel: NSObject, ObservableObject {
             nav.onBlockedTrackersChanged = { [weak self] count in
                 self?.blockedTrackersCount = count
             }
+
             if blockedTrackersCount != nav.blockedTrackerHosts.count {
                 blockedTrackersCount = nav.blockedTrackerHosts.count
             }
@@ -126,6 +129,7 @@ final class BrowserViewModel: NSObject, ObservableObject {
         let scheme = url.scheme?.lowercased() ?? ""
         guard Self.allowedLoadSchemes.contains(scheme) else {
             logger.error("Blocked load with disallowed scheme: \(scheme, privacy: .public)")
+
             return
         }
 
@@ -215,13 +219,15 @@ final class BrowserViewModel: NSObject, ObservableObject {
         guard !trimmed.isEmpty else { return defaultURL }
 
         if let parsed = URL(string: trimmed), parsed.scheme != nil,
-            parsed.host != nil || parsed.scheme == "about" {
+            parsed.host != nil || parsed.scheme == "about"
+        {
             return parsed
         } else if trimmed.contains(".") && !trimmed.contains(" ") {
             return URL(string: "https://\(trimmed)") ?? defaultURL
         } else {
             let encoded =
                 trimmed.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? trimmed
+
             return URL(string: String(format: searchEngineTemplate, encoded)) ?? defaultURL
         }
     }
@@ -268,7 +274,8 @@ final class BrowserViewModel: NSObject, ObservableObject {
                             self.pendingHistoryRecord,
                             !self.isIncognito,
                             let url = webView.url?.absoluteString,
-                            let title = webView.title, !title.isEmpty {
+                            let title = webView.title, !title.isEmpty
+                        {
                             HistoryStore.shared.record(url: url, title: title)
                             self.pendingHistoryRecord = false
                         }
@@ -322,6 +329,7 @@ final class BrowserViewModel: NSObject, ObservableObject {
         let cacheKey = Self.themeColorCacheKey(for: webView.url)
         if let cacheKey, let cached = themeColorCache[cacheKey] {
             self.themeColor = cached
+
             return
         }
 
@@ -363,10 +371,13 @@ final class BrowserViewModel: NSObject, ObservableObject {
 
         webView.evaluateJavaScript(script) { [weak self] result, _ in
             guard let colorString = result as? String else { return }
+
             DispatchQueue.main.async {
                 guard let self = self else { return }
+
                 let color = UIColor.fromAnyString(colorString)
                 self.themeColor = color
+
                 if let cacheKey {
                     self.themeColorCache[cacheKey] = color
                 }
@@ -376,6 +387,7 @@ final class BrowserViewModel: NSObject, ObservableObject {
 
     private static func themeColorCacheKey(for url: URL?) -> String? {
         guard let url, let host = url.host?.lowercased() else { return nil }
+
         return host + url.path
     }
 
@@ -390,6 +402,7 @@ final class BrowserViewModel: NSObject, ObservableObject {
         let panRecognizer = webView.scrollView.panGestureRecognizer
         panRecognizer.removeTarget(self, action: #selector(handleScrollPan(_:)))
         panRecognizer.addTarget(self, action: #selector(handleScrollPan(_:)))
+
         observations.append(
             webView.scrollView.observe(\.contentOffset, options: [.old, .new]) { [weak self, weak webView] _, change in
                 guard let newY = change.newValue?.y,
@@ -399,6 +412,7 @@ final class BrowserViewModel: NSObject, ObservableObject {
 
                 DispatchQueue.main.async {
                     guard let self = self, let webView = webView else { return }
+
                     self.onScrollUpdate?(PageScroll(offset: newY, delta: newY - oldY, scrollView: webView.scrollView))
                 }
             }
@@ -409,10 +423,12 @@ final class BrowserViewModel: NSObject, ObservableObject {
         switch recognizer.state {
         case .ended, .cancelled, .failed:
             guard let scrollView = recognizer.view as? UIScrollView else { return }
+
             let release = PageScrollRelease(
                 velocity: -recognizer.velocity(in: scrollView).y,
                 offset: scrollView.contentOffset.y
             )
+
             DispatchQueue.main.async { [weak self] in
                 self?.onScrollRelease?(release)
             }
