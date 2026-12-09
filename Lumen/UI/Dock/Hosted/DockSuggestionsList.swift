@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 struct DockSuggestionsList: View {
     let model: DockHostedModel
@@ -8,9 +7,7 @@ struct DockSuggestionsList: View {
     @ObservedObject private var historyStore = HistoryStore.shared
     @ObservedObject private var searchHistoryStore = SearchHistoryStore.shared
     @Environment(\.palette) private var palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1.0
-    @State private var keyboardHeight: CGFloat = 0
 
     private var rowFaviconSize: CGFloat { scaled(21, max: 24) }
     private var urlFontSize: CGFloat { scaled(20, max: 24) }
@@ -27,16 +24,6 @@ struct DockSuggestionsList: View {
             } else {
                 EmptyView()
             }
-        }
-        .onReceive(
-            NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)
-        ) { notification in
-            handleKeyboardWillShow(notification)
-        }
-        .onReceive(
-            NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)
-        ) { notification in
-            handleKeyboardWillHide(notification)
         }
     }
 
@@ -102,7 +89,7 @@ struct DockSuggestionsList: View {
         .scrollContentBackground(.hidden)
         .contentMargins(
             .bottom,
-            (model.isFocused ? keyboardHeight + 60 : 0) + (hasInput ? 500 : 0),
+            hasInput ? 500 : 0,
             for: .scrollContent
         )
     }
@@ -118,23 +105,6 @@ struct DockSuggestionsList: View {
                 model.text = suggestion.text
             }
             callbacks.onTextChange(suggestion.text)
-        }
-    }
-
-    private func handleKeyboardWillShow(_ notification: Notification) {
-        guard let info = notification.userInfo,
-            let frame = info[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
-        else { return }
-        let duration = info[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0.25
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: duration)) {
-            keyboardHeight = frame.height
-        }
-    }
-
-    private func handleKeyboardWillHide(_ notification: Notification) {
-        let duration = notification.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0.25
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: duration)) {
-            keyboardHeight = 0
         }
     }
 
@@ -222,11 +192,11 @@ private struct RowSnapBehavior: ScrollTargetBehavior {
     let rowHeight: CGFloat
 
     func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
-        let projectedY = target.rect.minY
-        let snappedY = (projectedY / rowHeight).rounded() * rowHeight
-
-        let maxY = max(0, context.contentSize.height - context.containerSize.height)
-        let maxSnap = (maxY / rowHeight).rounded(.down) * rowHeight
-        target.rect.origin.y = max(0, min(snappedY, maxSnap))
+        target.rect.origin.y = DockRowSnap.restingOffset(
+            projected: target.rect.minY,
+            rowHeight: rowHeight,
+            contentHeight: context.contentSize.height,
+            containerHeight: context.containerSize.height
+        )
     }
 }

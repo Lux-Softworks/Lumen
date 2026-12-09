@@ -25,6 +25,12 @@ struct DockLayoutTests {
         #expect(frame(for: .search, geometry: geometry)[.sheetVisibleHeight] == 571)
     }
 
+    @Test func searchSheetAboveAShortKeyboardKeepsItsHeightWithoutTheKeyboard() {
+        var geometry = Self.phoneGeometry
+        geometry.keyboardHeight = 260
+        #expect(frame(for: .search, geometry: geometry)[.sheetVisibleHeight] == 852 * 0.67)
+    }
+
     @Test func searchSheetNeverRisesAboveTheKnowledgeHeight() {
         var geometry = Self.phoneGeometry
         geometry.keyboardHeight = 700

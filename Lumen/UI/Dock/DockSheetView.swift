@@ -82,21 +82,25 @@ final class DockSheetView: UIView {
         topRow.layout(for: geometry)
         layoutBody(.settings, top: DockLayout.collapsedHeight, state: .browserSettings, screenHeight: screenHeight)
         layoutBody(.knowledge, top: DockLayout.collapsedHeight, state: .knowledge, screenHeight: screenHeight)
-        layoutBody(
-            .suggestions,
-            top: Double(Self.suggestionsTopWithInput),
-            state: .search,
-            screenHeight: screenHeight
-        )
+        moveSuggestions(haveInput: suggestionsHaveInput)
+    }
+
+    func adoptKeyboardHeight(_ keyboardHeight: Double?, suggestionsHaveInput: Bool) {
+        geometry?.keyboardHeight = keyboardHeight
         moveSuggestions(haveInput: suggestionsHaveInput)
     }
 
     func moveSuggestions(haveInput: Bool) {
-        guard let suggestionsView = bodyViews[.suggestions] else { return }
+        guard let suggestionsView = bodyViews[.suggestions], let geometry else { return }
         let top = haveInput ? Self.suggestionsTopWithInput : CGFloat(DockLayout.collapsedHeight)
         let band = haveInput ? Self.suggestionsMaskBandHeight : 0
+        suggestionsView.frame = CGRect(
+            x: CGFloat(DockLayout.horizontalPadding),
+            y: top,
+            width: CGFloat(geometry.rowWidth),
+            height: max(0, CGFloat(DockLayout.suggestionsBottom(geometry: geometry)) - top)
+        )
         let size = suggestionsView.bounds.size
-        suggestionsView.frame.origin.y = top
         suggestionsMask.frame = CGRect(origin: .zero, size: size)
         suggestionsMaskFill.frame = CGRect(x: 0, y: band, width: size.width, height: max(0, size.height - band))
     }

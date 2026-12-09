@@ -18,7 +18,6 @@ final class DockHostedModel {
     static let typedRowId = "_typed"
 
     var text: String = ""
-    var isFocused: Bool = false
     var state: DockState = .collapsed {
         didSet { latch(state) }
     }

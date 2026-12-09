@@ -50,10 +50,12 @@ nonisolated enum DockLayout {
     }
 
     static func sheetHeight(for state: DockState, geometry: DockGeometry) -> Double {
+        let restingHeight = visibleHeight(for: state, screenHeight: geometry.screenHeight)
         guard state == .search, let keyboardHeight = geometry.keyboardHeight, keyboardHeight > 0 else {
-            return visibleHeight(for: state, screenHeight: geometry.screenHeight)
+            return restingHeight
         }
-        return min(keyboardHeight + searchClearanceAboveKeyboard, knowledgeRatio * geometry.screenHeight)
+        let clearedHeight = max(keyboardHeight + searchClearanceAboveKeyboard, restingHeight)
+        return min(clearedHeight, knowledgeRatio * geometry.screenHeight)
     }
 
     static func suggestionsBottom(geometry: DockGeometry) -> Double {

@@ -94,26 +94,26 @@ struct DockKeyboardHandoffTests {
 
     @Test func handoffAimsTheSheetAboveTheKeyboardThatActuallyArrived() {
         var arrived = Self.phoneGeometry
-        arrived.keyboardHeight = 300
+        arrived.keyboardHeight = 360
         let move = DockKeyboardHandoff.sheetMove(
             of: Self.transition(.collapsed, to: .search),
             at: 0,
             geometry: arrived,
             isSubmitRunning: false
         )
-        #expect(move == DockSheetMove(from: 80, to: 535))
+        #expect(move == DockSheetMove(from: 80, to: 595))
     }
 
     @Test func openingSearchFromSettingsHandsOffOnceTheKeyboardHeightIsKnown() {
         var arrived = Self.phoneGeometry
-        arrived.keyboardHeight = 300
+        arrived.keyboardHeight = 360
         let move = DockKeyboardHandoff.sheetMove(
             of: Self.transition(.browserSettings, to: .search),
             at: 0,
             geometry: arrived,
             isSubmitRunning: false
         )
-        #expect(move == DockSheetMove(from: 852 * 0.67, to: 535))
+        #expect(move == DockSheetMove(from: 852 * 0.67, to: 595))
     }
 
     @Test func leavingSearchHandsTheFallingSheetToTheHidingKeyboard() {

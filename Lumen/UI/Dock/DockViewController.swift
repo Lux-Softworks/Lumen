@@ -290,9 +290,6 @@ final class DockViewController: UIViewController, UIGestureRecognizerDelegate {
     }
 
     private func handleFocusChange(_ isFocused: Bool) {
-        if hostedModel.isFocused != isFocused {
-            hostedModel.isFocused = isFocused
-        }
         deliver(forcesAsync: false) { callbacks in callbacks.onFocusChange(isFocused) }
     }
 
@@ -929,6 +926,10 @@ extension DockViewController {
         )
         keyboardHeight = overlap > 0 ? overlap : nil
         geometry?.keyboardHeight = keyboardHeight
+        rootView.sheet.adoptKeyboardHeight(
+            keyboardHeight,
+            suggestionsHaveInput: inputs.map(Self.suggestionsHaveInput) ?? false
+        )
         keyboardMemory.remember(height: overlap)
         Self.keyboardLogger.info("keyboard height measured \(Int(overlap), privacy: .public)")
     }

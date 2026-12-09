@@ -203,23 +203,23 @@ struct DockTimelineTests {
     }
 
     @Test func keyboardResizeMovesTheSheetToClearTheNewKeyboard() {
-        let tallKeyboard = Self.keyboardGeometry(keyboardHeight: 336)
-        let shortKeyboard = Self.keyboardGeometry(keyboardHeight: 260)
+        let tallKeyboard = Self.keyboardGeometry(keyboardHeight: 420)
+        let shortKeyboard = Self.keyboardGeometry(keyboardHeight: 360)
         let resting = DockLayout.frame(for: .search, geometry: tallKeyboard, carryingCoverFrom: nil)
         let resize = DockTimeline.keyboardResize(from: resting, geometry: shortKeyboard, reduceMotion: false)
-        #expect(resize.frame(at: 0)[.sheetVisibleHeight] == 336 + 235)
-        #expect(resize.finalFrame[.sheetVisibleHeight] == 260 + 235)
+        #expect(resize.frame(at: 0)[.sheetVisibleHeight] == 420 + 235)
+        #expect(resize.finalFrame[.sheetVisibleHeight] == 360 + 235)
         #expect(resize.finalState == .search)
     }
 
     @Test func keyboardResizeRidesTheKeyboardSpring() {
-        let resting = DockLayout.frame(for: .search, geometry: Self.keyboardGeometry(keyboardHeight: 336), carryingCoverFrom: nil)
+        let resting = DockLayout.frame(for: .search, geometry: Self.keyboardGeometry(keyboardHeight: 420), carryingCoverFrom: nil)
         let resize = DockTimeline.keyboardResize(
             from: resting,
-            geometry: Self.keyboardGeometry(keyboardHeight: 260),
+            geometry: Self.keyboardGeometry(keyboardHeight: 360),
             reduceMotion: false
         )
-        let expected = 571 - 76 * Self.keyboardSpring.progress(at: 0.1)
+        let expected = 655 - 60 * Self.keyboardSpring.progress(at: 0.1)
         #expect(abs(resize.frame(at: 0.1)[.sheetVisibleHeight] - expected) < 1e-9)
     }
 
@@ -234,13 +234,13 @@ struct DockTimelineTests {
     }
 
     @Test func keyboardResizeJumpsUnderReduceMotion() {
-        let resting = DockLayout.frame(for: .search, geometry: Self.keyboardGeometry(keyboardHeight: 336), carryingCoverFrom: nil)
+        let resting = DockLayout.frame(for: .search, geometry: Self.keyboardGeometry(keyboardHeight: 420), carryingCoverFrom: nil)
         let resize = DockTimeline.keyboardResize(
             from: resting,
-            geometry: Self.keyboardGeometry(keyboardHeight: 260),
+            geometry: Self.keyboardGeometry(keyboardHeight: 360),
             reduceMotion: true
         )
-        #expect(resize.frame(at: 0)[.sheetVisibleHeight] == 260 + 235)
+        #expect(resize.frame(at: 0)[.sheetVisibleHeight] == 360 + 235)
     }
 
     @Test func openingSearchMovesTheSheetOnTheMeasuredKeyboardSpring() {
