@@ -33,74 +33,15 @@ enum BrowserEngine {
             config.applicationNameForUserAgent = ua
         }
 
-        let insetStartScript = WKUserScript(
-            source: BrowserInsetScript.atDocumentStart(safeBottom: 0),
-            injectionTime: .atDocumentStart,
-            forMainFrameOnly: true
+        let readingSignalConfig = ReadingSignalConfig.default
+
+        let enabledScripts = InjectedScripts.enabled(
+            readingSignalConfig: readingSignalConfig,
+            disabled: InjectedScripts.disabledAtLaunch
         )
-
-        config.userContentController.addUserScript(insetStartScript)
-
-        let insetEndScript = WKUserScript(
-            source: BrowserInsetScript.atDocumentEnd,
-            injectionTime: .atDocumentEnd,
-            forMainFrameOnly: true
-        )
-
-        config.userContentController.addUserScript(insetEndScript)
-
-        let fingerprintingScript = WKUserScript(
-            source: """
-                (function() {
-                    function getScriptUrl() {
-                        try { throw new Error(); } catch(e) {
-                            var stack = e.stack || '';
-                            var match = stack.match(/https?:\\/\\/[^\\s:"']+/);
-                            if (match) return match[0];
-                        }
-                        return window.location.href;
-                    }
-
-                    function report(api) {
-                        window.webkit.messageHandlers.fingerprintObserver.postMessage({
-                            pageUrl: window.location.href,
-                            scriptUrl: getScriptUrl(),
-                            api: api
-                        });
-                    }
-
-                    var origToDataURL = HTMLCanvasElement.prototype.toDataURL;
-                    HTMLCanvasElement.prototype.toDataURL = function() {
-                        report('canvas.toDataURL');
-                        return origToDataURL.apply(this, arguments);
-                    };
-
-                    var origGetImageData = CanvasRenderingContext2D.prototype.getImageData;
-                    CanvasRenderingContext2D.prototype.getImageData = function() {
-                        report('getImageData');
-                        return origGetImageData.apply(this, arguments);
-                    };
-
-                    var origGetParameter = WebGLRenderingContext.prototype.getParameter;
-                    WebGLRenderingContext.prototype.getParameter = function() {
-                        report('webgl.getParameter');
-                        return origGetParameter.apply(this, arguments);
-                    };
-
-                    if (window.AudioContext) {
-                        var origCreateOscillator = AudioContext.prototype.createOscillator;
-                        AudioContext.prototype.createOscillator = function() {
-                            report('createOscillator');
-                            return origCreateOscillator.apply(this, arguments);
-                        };
-                    }
-                })();
-                """,
-            injectionTime: .atDocumentStart,
-            forMainFrameOnly: false
-        )
-
-        config.userContentController.addUserScript(fingerprintingScript)
+        for script in enabledScripts {
+            config.userContentController.addUserScript(script.makeUserScript())
+        }
 
         let fingerprintMessageHandler = FingerprintMessageHandler()
         config.userContentController.add(fingerprintMessageHandler, name: "fingerprintObserver")
@@ -109,24 +50,7 @@ enum BrowserEngine {
             config, &WebViewAssociatedKeys.fingerprintHandlerKey, fingerprintMessageHandler,
             .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
 
-        let trackerScanScript = WKUserScript(
-            source: TrackerScanScript.source,
-            injectionTime: .atDocumentEnd,
-            forMainFrameOnly: false
-        )
-
-        config.userContentController.addUserScript(trackerScanScript)
         config.userContentController.add(TrackerScanMessageHandler(), name: TrackerScanScript.handlerName)
-
-        let readingSignalConfig = ReadingSignalConfig.default
-
-        let readingSignalScript = WKUserScript(
-            source: ReadingSignalScript.makeScript(config: readingSignalConfig),
-            injectionTime: .atDocumentEnd,
-            forMainFrameOnly: true
-        )
-
-        config.userContentController.addUserScript(readingSignalScript)
 
         let readingSignalHandler = ReadingSignalHandler(config: readingSignalConfig)
         readingSignalHandler.onReadingSignalTriggered = { payload, webView in
@@ -147,14 +71,6 @@ enum BrowserEngine {
         objc_setAssociatedObject(
             config, &WebViewAssociatedKeys.readingSignalHandlerKey, readingSignalHandler,
             .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
-
-        let annotationCaptureScript = WKUserScript(
-            source: AnnotationScript.captureJS,
-            injectionTime: .atDocumentEnd,
-            forMainFrameOnly: true
-        )
-
-        config.userContentController.addUserScript(annotationCaptureScript)
 
         let annotationHandler = AnnotationHandler()
         config.userContentController.add(annotationHandler, name: "annotation")
@@ -205,7 +121,11 @@ enum BrowserEngine {
         }
 
         if #available(iOS 16.4, *) {
+            #if DEBUG
+            webView.isInspectable = true
+            #else
             webView.isInspectable = false
+            #endif
         }
 
         webView.isOpaque = false
