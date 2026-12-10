@@ -22,7 +22,7 @@ struct InjectedScriptsTests {
 
     @Test func registryUsesExistingSources() {
         let scripts = InjectedScripts.all(readingSignalConfig: .default)
-        #expect(scripts[0].source == BrowserInsetScript.atDocumentStart(safeBottom: 0))
+        #expect(scripts[0].source == BrowserInsetScript.atDocumentStart)
         #expect(scripts[1].source == BrowserInsetScript.atDocumentEnd)
         #expect(scripts[2].source == FingerprintingScript.source)
         #expect(scripts[3].source == TrackerScanScript.source)

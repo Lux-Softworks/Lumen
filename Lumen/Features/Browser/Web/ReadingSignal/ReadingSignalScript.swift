@@ -2,177 +2,26 @@ import Foundation
 
 enum ReadingSignalScript {
     static func makeScript(config: ReadingSignalConfig = .default) -> String {
-        """
-        (function() {
-            if (window.__lumenReadingSignalInstalled) { return; }
-            window.__lumenReadingSignalInstalled = true;
+        configLine(for: config) + "\n" + PageScriptFile.source(named: "reading-signal")
+    }
 
-            var hasFired = false;
-            var dwellSeconds = 0;
-            var maxScrollDepth = 0;
-            var hasTextSelection = false;
-            var scrollDepthAtFire = 0;
-            var readingTimeAtFire = 0;
+    private static func configLine(for config: ReadingSignalConfig) -> String {
+        let values = PageValues(
+            dwellThresholdSeconds: config.dwellThresholdSeconds,
+            scrollDepthThreshold: config.scrollDepthThreshold,
+            pollIntervalMs: config.pollIntervalMs
+        )
 
-            var BASE_DWELL = \(config.dwellThresholdSeconds);
-            var BASE_SCROLL = \(config.scrollDepthThreshold);
-            var POLL_INTERVAL_MS = \(config.pollIntervalMs);
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let json = (try? encoder.encode(values)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
 
-            function docHeightPx() {
-                return Math.max(
-                    document.body ? document.body.scrollHeight : 1,
-                    document.documentElement.scrollHeight || 1,
-                    1
-                );
-            }
+        return "window.__lumenConfig = window.__lumenConfig || {};\nwindow.__lumenConfig.readingSignal = \(json);"
+    }
 
-            function viewportHeightPx() {
-                return window.innerHeight || document.documentElement.clientHeight || 1;
-            }
-
-            function effectiveThresholds() {
-                var dh = docHeightPx();
-                var vh = viewportHeightPx();
-                var ratio = dh / vh;
-                var dwell = BASE_DWELL;
-                var scroll = BASE_SCROLL;
-                if (ratio < 1.4) {
-                    scroll = 0.0;
-                    dwell = 5;
-                } else if (ratio < 2.5) {
-                    scroll = 0.35;
-                    dwell = 8;
-                } else if (ratio > 6.0) {
-                    scroll = 0.15;
-                    dwell = BASE_DWELL;
-                } else if (ratio > 3.5) {
-                    scroll = 0.25;
-                    dwell = BASE_DWELL;
-                }
-                return { dwell: dwell, scroll: scroll };
-            }
-
-            function updateScrollDepth() {
-                var scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
-                var vh = viewportHeightPx();
-                var dh = docHeightPx();
-                var depth = (scrollTop + vh) / dh;
-                if (depth > maxScrollDepth) {
-                    maxScrollDepth = Math.min(depth, 1.0);
-                }
-            }
-
-            function checkSelection() {
-                try {
-                    var sel = window.getSelection && window.getSelection();
-                    if (!sel || sel.isCollapsed) return;
-                    var text = sel.toString();
-                    if (text && text.trim().length >= 4) {
-                        hasTextSelection = true;
-                    }
-                } catch (_) {}
-            }
-
-            document.addEventListener('selectionchange', checkSelection);
-            document.addEventListener('pointerup', checkSelection, { passive: true });
-            document.addEventListener('touchend', checkSelection, { passive: true });
-            document.addEventListener('mouseup', checkSelection, { passive: true });
-            document.addEventListener('copy', function() { hasTextSelection = true; });
-
-            window.addEventListener('scroll', updateScrollDepth, { passive: true });
-            updateScrollDepth();
-
-            setInterval(function() {
-                if (document.visibilityState === 'visible') {
-                    dwellSeconds += POLL_INTERVAL_MS / 1000;
-                }
-
-                updateScrollDepth();
-
-                if (hasFired) { return; }
-
-                checkSelection();
-
-                var thresholds = effectiveThresholds();
-                var dwellMet = dwellSeconds >= thresholds.dwell && maxScrollDepth >= thresholds.scroll;
-                var longDwell = dwellSeconds >= thresholds.dwell * 2.5;
-
-                if (dwellMet || hasTextSelection || longDwell) {
-                    hasFired = true;
-                    scrollDepthAtFire = maxScrollDepth;
-                    readingTimeAtFire = dwellSeconds;
-
-                    try {
-                        window.webkit.messageHandlers.readingSignal.postMessage({
-                            url: window.location.href,
-                            title: document.title || '',
-                            readingTime: Math.round(dwellSeconds),
-                            scrollDepth: maxScrollDepth,
-                            triggered: true,
-                            isUpdate: false
-                        });
-                    } catch (e) {}
-                }
-            }, POLL_INTERVAL_MS);
-
-            document.addEventListener('visibilitychange', function() {
-                if (document.visibilityState !== 'hidden') { return; }
-                updateScrollDepth();
-
-                if (!hasFired && dwellSeconds >= 3) {
-                    hasFired = true;
-                    scrollDepthAtFire = maxScrollDepth;
-                    readingTimeAtFire = dwellSeconds;
-                    try {
-                        window.webkit.messageHandlers.readingSignal.postMessage({
-                            url: window.location.href,
-                            title: document.title || '',
-                            readingTime: Math.round(dwellSeconds),
-                            scrollDepth: maxScrollDepth,
-                            triggered: true,
-                            isUpdate: false
-                        });
-                    } catch (e) {}
-                    return;
-                }
-
-                if (!hasFired) { return; }
-
-                var depthGrew = maxScrollDepth - scrollDepthAtFire > 0.10;
-                var timeGrew = dwellSeconds - readingTimeAtFire > 30;
-
-                if (depthGrew || timeGrew) {
-                    scrollDepthAtFire = maxScrollDepth;
-                    readingTimeAtFire = dwellSeconds;
-                    try {
-                        window.webkit.messageHandlers.readingSignal.postMessage({
-                            url: window.location.href,
-                            title: document.title || '',
-                            readingTime: Math.round(dwellSeconds),
-                            scrollDepth: maxScrollDepth,
-                            triggered: true,
-                            isUpdate: true
-                        });
-                    } catch (e) {}
-                }
-            });
-
-            window.addEventListener('pagehide', function() {
-                if (hasFired || dwellSeconds < 3) { return; }
-                updateScrollDepth();
-                hasFired = true;
-                try {
-                    window.webkit.messageHandlers.readingSignal.postMessage({
-                        url: window.location.href,
-                        title: document.title || '',
-                        readingTime: Math.round(dwellSeconds),
-                        scrollDepth: maxScrollDepth,
-                        triggered: true,
-                        isUpdate: false
-                    });
-                } catch (e) {}
-            });
-        })();
-        """
+    nonisolated private struct PageValues: Encodable {
+        let dwellThresholdSeconds: Int
+        let scrollDepthThreshold: Double
+        let pollIntervalMs: Int
     }
 }

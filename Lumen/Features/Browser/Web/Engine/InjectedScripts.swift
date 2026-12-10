@@ -28,7 +28,7 @@ enum InjectedScripts {
         [
             InjectedScript(
                 id: .insetStart,
-                source: BrowserInsetScript.atDocumentStart(safeBottom: 0),
+                source: BrowserInsetScript.atDocumentStart,
                 injectionTime: .atDocumentStart,
                 isMainFrameOnly: true
             ),
