@@ -7,7 +7,7 @@ import Testing
 struct PageScriptFileTests {
     @Test(arguments: [
         "fingerprinting", "tracker-scan", "inset-start", "inset-end", "reading-signal", "annotation-helpers",
-        "annotation-capture"
+        "annotation-capture", "theme-color", "fingerprint-neutralize", "annotation-apply"
     ])
     func bundleShipsPageScript(name: String) {
         #expect(Bundle.main.url(forResource: name, withExtension: "js") != nil)
@@ -44,7 +44,34 @@ struct PageScriptFileTests {
         #expect(AnnotationScript.captureJS.contains("window.__lumenCaptureHighlight = function"))
     }
 
-    @Test func applyScriptCarriesHelpers() {
-        #expect(AnnotationScript.applyJS(annotations: []).contains(AnnotationScript.helpers))
+    @Test(arguments: ["theme-color", "fingerprint-neutralize"])
+    func onDemandScriptParsesAsFunctionBody(name: String) throws {
+        let context = try #require(JSContext())
+        context.setObject(PageScriptFile.source(named: name), forKeyedSubscript: "functionBody" as NSString)
+        context.evaluateScript("new Function(functionBody)")
+        #expect(context.exception == nil)
+    }
+
+    @Test func applyFunctionBodyStartsWithHelpers() {
+        #expect(AnnotationScript.applyFunctionBody.hasPrefix(AnnotationScript.helpers))
+    }
+
+    @Test func applyFunctionBodyWithNoItemsOnlyClearsOldHighlights() throws {
+        let context = try #require(JSContext())
+        context.setObject(AnnotationScript.applyFunctionBody, forKeyedSubscript: "functionBody" as NSString)
+
+        context.evaluateScript(
+            """
+            var selectors = [];
+            var document = {
+                querySelectorAll: function (selector) { selectors.push(selector); return []; },
+                createTreeWalker: function () { throw new Error('searched the page'); }
+            };
+            new Function('items', functionBody)([]);
+            """
+        )
+
+        #expect(context.exception == nil)
+        #expect(context.evaluateScript("selectors.join(',')").toString() == "mark[data-lumen-annot]")
     }
 }

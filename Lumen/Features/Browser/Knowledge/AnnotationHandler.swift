@@ -85,9 +85,13 @@ final class AnnotationHandler: NSObject, WKScriptMessageHandler {
                     "suffix": ann.suffix
                 ]
             }
-            let script = AnnotationScript.applyJS(annotations: payload)
             await MainActor.run {
-                wv.evaluateJavaScript(script, completionHandler: nil)
+                wv.callAsyncJavaScript(
+                    AnnotationScript.applyFunctionBody,
+                    arguments: ["items": payload],
+                    in: nil,
+                    in: .page
+                )
             }
         }
     }
