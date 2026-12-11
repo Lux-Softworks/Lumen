@@ -15,9 +15,15 @@ struct InjectedScript: Sendable {
     let source: String
     let injectionTime: WKUserScriptInjectionTime
     let isMainFrameOnly: Bool
+    let world: InjectedScriptWorld
 
     func makeUserScript() -> WKUserScript {
-        WKUserScript(source: source, injectionTime: injectionTime, forMainFrameOnly: isMainFrameOnly)
+        WKUserScript(
+            source: source,
+            injectionTime: injectionTime,
+            forMainFrameOnly: isMainFrameOnly,
+            in: world.contentWorld
+        )
     }
 }
 
@@ -30,37 +36,43 @@ enum InjectedScripts {
                 id: .insetStart,
                 source: BrowserInsetScript.atDocumentStart,
                 injectionTime: .atDocumentStart,
-                isMainFrameOnly: true
+                isMainFrameOnly: true,
+                world: .lumen
             ),
             InjectedScript(
                 id: .insetEnd,
                 source: BrowserInsetScript.atDocumentEnd,
                 injectionTime: .atDocumentEnd,
-                isMainFrameOnly: true
+                isMainFrameOnly: true,
+                world: .lumen
             ),
             InjectedScript(
                 id: .fingerprinting,
                 source: FingerprintingScript.source,
                 injectionTime: .atDocumentStart,
-                isMainFrameOnly: false
+                isMainFrameOnly: false,
+                world: .page
             ),
             InjectedScript(
                 id: .trackerScan,
                 source: TrackerScanScript.source,
                 injectionTime: .atDocumentEnd,
-                isMainFrameOnly: false
+                isMainFrameOnly: false,
+                world: .lumen
             ),
             InjectedScript(
                 id: .readingSignal,
                 source: ReadingSignalScript.makeScript(config: readingSignalConfig),
                 injectionTime: .atDocumentEnd,
-                isMainFrameOnly: true
+                isMainFrameOnly: true,
+                world: .lumen
             ),
             InjectedScript(
                 id: .annotationCapture,
                 source: AnnotationScript.captureJS,
                 injectionTime: .atDocumentEnd,
-                isMainFrameOnly: true
+                isMainFrameOnly: true,
+                world: AnnotationScript.world
             )
         ]
     }

@@ -44,13 +44,13 @@ enum BrowserEngine {
         }
 
         let fingerprintMessageHandler = FingerprintMessageHandler()
-        config.userContentController.add(fingerprintMessageHandler, name: "fingerprintObserver")
+        config.userContentController.add(fingerprintMessageHandler, for: .fingerprintObserver)
 
         objc_setAssociatedObject(
             config, &WebViewAssociatedKeys.fingerprintHandlerKey, fingerprintMessageHandler,
             .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
 
-        config.userContentController.add(TrackerScanMessageHandler(), name: TrackerScanScript.handlerName)
+        config.userContentController.add(TrackerScanMessageHandler(), for: .trackerScan)
 
         let readingSignalHandler = ReadingSignalHandler(config: readingSignalConfig)
         readingSignalHandler.onReadingSignalTriggered = { payload, webView in
@@ -66,14 +66,14 @@ enum BrowserEngine {
                 await KnowledgeCaptureService.shared.handleUpdateSignal(payload, webView: webView)
             }
         }
-        config.userContentController.add(readingSignalHandler, name: "readingSignal")
+        config.userContentController.add(readingSignalHandler, for: .readingSignal)
 
         objc_setAssociatedObject(
             config, &WebViewAssociatedKeys.readingSignalHandlerKey, readingSignalHandler,
             .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
 
         let annotationHandler = AnnotationHandler()
-        config.userContentController.add(annotationHandler, name: "annotation")
+        config.userContentController.add(annotationHandler, for: .annotation)
 
         objc_setAssociatedObject(
             config, &WebViewAssociatedKeys.annotationHandlerKey, annotationHandler,

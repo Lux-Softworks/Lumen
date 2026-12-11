@@ -74,4 +74,23 @@ struct PageScriptFileTests {
         #expect(context.exception == nil)
         #expect(context.evaluateScript("selectors.join(',')").toString() == "mark[data-lumen-annot]")
     }
+
+    @Test func applyFunctionBodyReadsItemsUnderTheArgumentNameSwiftPasses() throws {
+        let context = try #require(JSContext())
+        context.setObject(AnnotationScript.applyFunctionBody, forKeyedSubscript: "functionBody" as NSString)
+        context.setObject(AnnotationScript.applyItemsArgumentName, forKeyedSubscript: "argumentName" as NSString)
+
+        context.evaluateScript(
+            """
+            var NodeFilter = { SHOW_TEXT: 4 };
+            var document = {
+                querySelectorAll: function () { return []; },
+                createTreeWalker: function () { throw new Error('searched the page'); }
+            };
+            new Function(argumentName, functionBody)([{ id: 'a', text: 'saved words', prefix: '', suffix: '' }]);
+            """
+        )
+
+        #expect(context.exception?.toString().contains("searched the page") == true)
+    }
 }

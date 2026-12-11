@@ -88,9 +88,9 @@ final class AnnotationHandler: NSObject, WKScriptMessageHandler {
             await MainActor.run {
                 wv.callAsyncJavaScript(
                     AnnotationScript.applyFunctionBody,
-                    arguments: ["items": payload],
+                    arguments: [AnnotationScript.applyItemsArgumentName: payload],
                     in: nil,
-                    in: .page
+                    in: AnnotationScript.world.contentWorld
                 )
             }
         }

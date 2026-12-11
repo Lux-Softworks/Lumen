@@ -59,8 +59,8 @@ final class BrowserViewModel: NSObject, ObservableObject {
 
         self.webView = webView
 
-        webView.configuration.userContentController.removeScriptMessageHandler(forName: "firstPaint")
-        webView.configuration.userContentController.add(FirstPaintHandler(viewModel: self), name: "firstPaint")
+        webView.configuration.userContentController.removeScriptMessageHandler(for: .firstPaint)
+        webView.configuration.userContentController.add(FirstPaintHandler(viewModel: self), for: .firstPaint)
 
         if let nav = webView.navigationDelegate as? NetworkInterceptor {
             self.interceptor = nav
@@ -168,7 +168,12 @@ final class BrowserViewModel: NSObject, ObservableObject {
 
     func applyZoom(_ percent: Int) {
         currentZoomPercent = percent
-        webView?.evaluateJavaScript("document.body.style.zoom='\(percent)%'")
+
+        webView?.evaluateJavaScript(
+            "document.body.style.zoom='\(percent)%'",
+            in: nil,
+            in: InjectedScriptWorld.lumen.contentWorld
+        )
     }
 
     func setDesktopMode(_ on: Bool) {
@@ -268,7 +273,11 @@ final class BrowserViewModel: NSObject, ObservableObject {
                                 requestAnimationFrame(function() {
                                     window.webkit.messageHandlers.firstPaint.postMessage({});
                                 });
-                            """, completionHandler: nil)
+                            """,
+                            in: nil,
+                            in: ScriptMessageHandlerID.firstPaint.world.contentWorld,
+                            completionHandler: nil
+                        )
 
                         if let self,
                             self.pendingHistoryRecord,
@@ -335,7 +344,11 @@ final class BrowserViewModel: NSObject, ObservableObject {
             return
         }
 
-        webView.callAsyncJavaScript(Self.themeColorFunctionBody, in: nil, in: .page) { [weak self] result in
+        webView.callAsyncJavaScript(
+            Self.themeColorFunctionBody,
+            in: nil,
+            in: InjectedScriptWorld.lumen.contentWorld
+        ) { [weak self] result in
             guard case .success(let value) = result, let colorString = value as? String else { return }
 
             DispatchQueue.main.async {

@@ -66,7 +66,11 @@ final class KnowledgeCaptureService: ObservableObject {
 
         let html: String?
         do {
-            html = try await webView.evaluateJavaScript("document.documentElement.outerHTML") as? String
+            html =
+                try await webView.evaluateJavaScript(
+                    "document.documentElement.outerHTML",
+                    contentWorld: InjectedScriptWorld.lumen.contentWorld
+                ) as? String
         } catch {
             KnowledgeLogger.capture.error(
                 "outerHTML failed: \(String(describing: error), privacy: .private)"
@@ -350,7 +354,11 @@ final class KnowledgeCaptureService: ObservableObject {
     private static func waitForDOMReady(webView: WKWebView) async {
         let maxAttempts = 6
         for _ in 0..<maxAttempts {
-            let state = try? await webView.evaluateJavaScript("document.readyState") as? String
+            let state =
+                try? await webView.evaluateJavaScript(
+                    "document.readyState",
+                    contentWorld: InjectedScriptWorld.lumen.contentWorld
+                ) as? String
             if state == "complete" { break }
 
             try? await Task.sleep(nanoseconds: 150_000_000)

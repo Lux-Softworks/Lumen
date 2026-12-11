@@ -12,7 +12,7 @@ struct HardenedWebView: UIViewControllerRepresentable {
         settings.policy(for: viewModel.currentURL)
     }
 
-    class Coordinator: NSObject, WKScriptMessageHandler {
+    class Coordinator: NSObject {
         var parent: HardenedWebView
         var hasAttached = false
         var lastBottom: Int = -1
@@ -77,14 +77,6 @@ struct HardenedWebView: UIViewControllerRepresentable {
             }
         }
 
-        func userContentController(
-            _ userContentController: WKUserContentController, didReceive message: WKScriptMessage
-        ) {
-            guard message.name == "insetProvider", let webView = message.webView else { return }
-
-            parent.pushCurrentInsets(webView: webView, context: nil)
-        }
-
         func updateTintColor(_ color: UIColor?, controller: WebViewHostController?) {
             controller?.tintColor = color
         }
@@ -145,9 +137,6 @@ struct HardenedWebView: UIViewControllerRepresentable {
         webView.scrollView.automaticallyAdjustsScrollIndicatorInsets = false
         controller.installStatusBarTint(height: safeAreaTop)
 
-        webView.configuration.userContentController.removeScriptMessageHandler(forName: "insetProvider")
-        webView.configuration.userContentController.add(context.coordinator, name: "insetProvider")
-
         return controller
     }
 
@@ -199,7 +188,11 @@ struct HardenedWebView: UIViewControllerRepresentable {
             webView.scrollView.scrollIndicatorInsets = insets
         }
 
-        webView.evaluateJavaScript(BrowserInsetScript.update(safeBottom: bottom))
+        webView.evaluateJavaScript(
+            BrowserInsetScript.update(safeBottom: bottom),
+            in: nil,
+            in: InjectedScriptWorld.lumen.contentWorld
+        )
     }
 }
 

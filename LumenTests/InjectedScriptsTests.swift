@@ -30,6 +30,28 @@ struct InjectedScriptsTests {
         #expect(scripts[5].source == AnnotationScript.captureJS)
     }
 
+    @Test func registryRunsEveryScriptButFingerprintingInLumenWorld() {
+        let worlds = InjectedScripts.all(readingSignalConfig: .default).map(\.world)
+        #expect(worlds == [.lumen, .lumen, .page, .lumen, .lumen, .lumen])
+    }
+
+    @Test(arguments: InjectedScriptID.allCases)
+    func everyHandlerAScriptPostsToIsRegisteredInThatScriptsWorld(id: InjectedScriptID) throws {
+        let script = try #require(InjectedScripts.all(readingSignalConfig: .default).first { $0.id == id })
+        #expect(try handlerWorlds(postedToBy: script.source).allSatisfy { $0 == script.world })
+    }
+
+    @Test func highlightRedrawPostsOnlyToHandlersInTheHighlightWorld() throws {
+        let worlds = try handlerWorlds(postedToBy: AnnotationScript.applyFunctionBody)
+        #expect(!worlds.isEmpty)
+        #expect(worlds.allSatisfy { $0 == AnnotationScript.world })
+    }
+
+    @Test func lumenWorldIsOneNamedWorld() {
+        #expect(InjectedScriptWorld.lumen.contentWorld.name == "lumen")
+        #expect(InjectedScriptWorld.lumen.contentWorld === InjectedScriptWorld.lumen.contentWorld)
+    }
+
     @Test func disabledScriptIsLeftOutAndOthersKeepOrder() {
         let ids = InjectedScripts.enabled(readingSignalConfig: .default, disabled: [.fingerprinting, .readingSignal])
             .map(\.id)
@@ -74,5 +96,13 @@ struct InjectedScriptsTests {
         ).map(\.source)
 
         #expect(installed == expected)
+    }
+
+    private func handlerWorlds(postedToBy source: String) throws -> [InjectedScriptWorld?] {
+        let postMessageCall = try Regex(#"messageHandlers\.(\w+)\.postMessage"#, as: (Substring, Substring).self)
+
+        return source.matches(of: postMessageCall).map {
+            ScriptMessageHandlerID(rawValue: String($0.output.1))?.world
+        }
     }
 }

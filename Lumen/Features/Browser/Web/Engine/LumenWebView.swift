@@ -23,6 +23,8 @@ final class LumenWebView: WKWebView {
     @objc func lumenHighlight(_ sender: Any?) {
         evaluateJavaScript(
             "window.__lumenCaptureHighlight && window.__lumenCaptureHighlight()",
+            in: nil,
+            in: AnnotationScript.world.contentWorld,
             completionHandler: nil
         )
     }
